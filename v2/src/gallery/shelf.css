@@ -24,3 +24,26 @@
 .shelf dialog{border:0;border-radius:15px;text-align:center}
 .shelf dialog canvas{max-width:78vw;max-height:72vh;display:block;margin:auto}
 @media(max-width:600px){.topbar nav{gap:6px;font-size:12px}.topbar nav a{display:none}#pages span{width:100%}#albums article{padding:12px}.shots{gap:5px}.shell{padding:16px}#filters select{max-width:42%}}
+#sizes{display:flex;gap:7px;flex-wrap:wrap;margin:18px 0}
+#sizes button{border-radius:20px;padding:9px 14px;font-size:14px}
+#sizes [aria-pressed=true]{color:white;background:#735494;border-color:#735494}
+#pages{margin:12px 0 6px}#progress,#feedback,.meta{font-size:13px;color:#756684;line-height:1.7}
+#feedback{color:#943c40}
+#albums{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+#albums h2{grid-column:1/-1;font-size:19px;border-left:4px solid #a183c3;padding-left:12px;margin:24px 0 0}
+#albums h3{margin-bottom:3px;font-size:17px}
+.meta{margin-bottom:14px}
+.shots[data-size="1"]{grid-template-columns:1fr}
+.shots[data-size="2"],.shots[data-size="4"],.shots[data-size="8"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+#albums .view,.gap{height:clamp(145px,17vw,218px);display:grid;place-items:center;border-radius:10px;background:#f7f4fa;overflow:hidden}
+#albums .view{padding:0}
+.gap{border:1px dashed #d6c8e6;color:#867298;font-size:13px}
+.marks{display:flex;justify-content:center;gap:3px;padding:6px 0}
+#albums .mark{padding:6px 2px;font-size:12px;cursor:pointer;border-radius:7px;white-space:nowrap}
+#albums article>.mark{margin-top:14px;padding:7px 12px}
+#albums .mark[aria-pressed=true]{background:#ebdef9;color:#643795;font-weight:700}
+.shots a{font-size:11px}
+#more{display:block;margin:24px auto}#more[hidden]{display:none}
+@media(min-width:1100px){.shots[data-size="4"],.shots[data-size="8"]{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:950px){#albums{grid-template-columns:1fr}.shots{margin:auto}}
+@media(max-width:600px){#filters{display:grid;grid-template-columns:1fr 1fr}#filters select,#filters input[type=search]{max-width:100%;min-width:0;width:100%;padding:10px 5px}#sizes{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}#sizes button{font-size:12px;padding:8px 0}#albums .marks{flex-wrap:wrap}#albums .marks button{width:auto;flex:auto;font-size:11px}#albums .view,.gap{height:145px}#albums canvas{height:145px}.shelf{padding-top:24px}#albums article{padding:12px}#pages span{width:auto}}

@@ -9,7 +9,7 @@ async function source(path:string){
  if(!res.ok) throw Error("无法读取旧版 "+path);
  return res.text();
 }
-async function digest(blob:Blob){
+export async function digest(blob:Blob){
  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await blob.arrayBuffer())),x=>x.toString(16).padStart(2,"0")).join("");
 }
 function unpack(data:string){
@@ -92,81 +92,4 @@ export function importButton(box:HTMLElement,client:Client){
   }catch(e){msg.textContent="未完成，可重新检查续传。"+(e instanceof Error?e.message:"请确认 0004 和网络状态。")}
   finally{active=false;button.disabled=false;button.textContent="检查全员迁移进度"}
  };
-}
-export async function catalog(client:Client){
- const section=document.querySelector<HTMLElement>(".shelf")!;
- const select=section.querySelector("select")!,status=section.querySelector("span")!,list=section.querySelector("#albums")!;
- const [prev,next]=section.querySelectorAll("button");
- const [query,missing]=section.querySelectorAll("input");
- const members=await client.from("members").select("id,name_ja").order("sort_order");
- if(!members.data?.length){status.textContent="目录读取失败，请刷新。";return}
- for(const m of members.data)select.add(new Option(m.name_ja,m.id));
- async function fetchRows(id:string){
-  return client.from("photo_series").select("title,category,release_date,expected_count,photos(catalog_code,source_url,photo_assets(storage_bucket,object_path,crop_pct,sha256,variant))").eq("legacy_member",id).order("release_date",{ascending:false}).order("legacy_index");
- }
- let page=0,version=0;
- async function load(){
-  const turn=++version;
-  prev.disabled=next.disabled=query.disabled=missing.disabled=true;
-  list.replaceChildren();status.textContent="读取中…";
-  const {data,error}=await fetchRows(select.value);
-  if(turn!==version)return;
-  if(error){status.textContent="目录读取失败，请刷新。";return}
-  query.disabled=missing.disabled=false;
-  const normalize=(s:string)=>s.normalize("NFKC").toLowerCase().trim();
-  function render(){
-   const v=++version;
-   list.replaceChildren();
-   const rows=data!.filter(r=>(!missing.checked||r.photos.length<r.expected_count)&&normalize([r.title,r.category,r.release_date].join(" ")).includes(normalize(query.value)));
-   const total=rows.reduce((n,r)=>n+r.photos.length,0);
-   const absent=rows.reduce((n,r)=>n+r.expected_count,0)-total;
-   const pages=Math.ceil(rows.length/6);
-   status.textContent=rows.length?rows.length+" 套 · "+total+" 张 · 缺 "+absent+" 张　"+(page+1)+" / "+pages:"没有匹配的系列";
-   prev.disabled=!page;next.disabled=page+1>=pages;
-  const cache=new Map<string,Promise<ImageBitmap>>();
-  for(const r of rows.slice(page*6,page*6+6)){
-   const title=document.createElement("h3"),grid=document.createElement("div");
-   title.textContent=r.title+" · "+r.release_date+"　"+r.photos.length+"/"+r.expected_count;
-   const card=document.createElement("article");grid.className="shots";card.append(title,grid);list.append(card);if(r.photos.length<r.expected_count){title.className="partial";title.textContent+=" · 待补 "+(r.expected_count-r.photos.length)+" 张"}
-   for(const photo of r.photos.sort((a,b)=>a.catalog_code.localeCompare(b.catalog_code))){
-    const a=photo.photo_assets.find(x=>x.variant==="original");
-    if(!a)continue;
-    const cell=document.createElement("div"),btn=document.createElement("button");
-    btn.textContent="加载中";btn.disabled=true;cell.append(btn);grid.append(cell);
-    if(photo.source_url?.startsWith("https://")){
-     const link=document.createElement("a");link.href=photo.source_url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="图片来源 ↗";cell.append(link);
-    }
-    async function paint(){
-     if(!a)return;
-     const path=a.object_path;
-     if(!cache.has(path))cache.set(path,(async()=>{
-      const file=await client.storage.from(a.storage_bucket).download(path);
-      if(!file.data||await digest(file.data)!==a.sha256)throw Error();
-      return createImageBitmap(file.data);
-     })());
-     const im=await cache.get(path)!;
-     if(v!==version)return;
-     const [x,y,right,bottom]=a.crop_pct??[0,0,100,100];
-     const canvas=document.createElement("canvas");
-     const w=(right-x)*im.width/100,h=(bottom-y)*im.height/100;
-     canvas.width=Math.round(w);canvas.height=Math.round(h);
-     canvas.getContext("2d")!.drawImage(im,x*im.width/100,y*im.height/100,w,h,0,0,canvas.width,canvas.height);
-     btn.replaceChildren(canvas);btn.disabled=false;btn.setAttribute("aria-label","放大 "+photo.catalog_code);
-     btn.onclick=()=>{
-      const dlg=document.createElement("dialog");
-      dlg.innerHTML='<form method="dialog"><button>关闭</button></form>';
-      dlg.prepend(canvas);section.append(dlg);dlg.onclose=()=>{btn.append(canvas);dlg.remove()};dlg.showModal();
-     };
-    }
-    paint().catch(()=>{btn.textContent="图片读取失败"});
-   }
-  }
-  }
-  query.oninput=missing.onchange=()=>{page=0;render()};
-  prev.onclick=()=>{page--;render()};
-  next.onclick=()=>{page++;render()};
-  render();
- }
- select.onchange=()=>{page=0;void load()};
- await load();
 }
