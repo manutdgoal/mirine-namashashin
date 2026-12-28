@@ -1,3 +1,4 @@
+import { importButton } from "../gallery/pilot";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export async function showRole(box: HTMLElement, client: SupabaseClient, id: string) {
@@ -14,8 +15,9 @@ export async function showRole(box: HTMLElement, client: SupabaseClient, id: str
   box.textContent = admin ? "管理员" : names.includes("reviewer") ? "审核员" : "普通会员";
   if (!admin) return;
   const details = document.createElement("details");
-  details.innerHTML = '<summary>管理中心 · 只读概览</summary><div aria-live="polite"></div>';
+  details.innerHTML = '<summary>管理中心</summary><div aria-live="polite"></div>';
   box.append(details);
+  importButton(details,client);
   const stats = details.querySelector("div")!;
   details.ontoggle = async () => {
     stats.replaceChildren();

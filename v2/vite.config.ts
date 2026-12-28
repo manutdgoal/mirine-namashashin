@@ -6,7 +6,7 @@ export default defineConfig({
   base: "/mirine-namashashin/v2/",
   build: {
     outDir: "dist",
-    sourcemap: true,
+    sourcemap: false,
     emptyOutDir: true
   }
 });

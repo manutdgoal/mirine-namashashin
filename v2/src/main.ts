@@ -1,3 +1,4 @@
+import { gallery } from "./gallery/pilot";
 import "./styles.css";
 import "./auth/account.css";
 import { supabase } from "./lib/supabase";
@@ -25,3 +26,4 @@ app.innerHTML = `
 const panel = document.querySelector<HTMLElement>("#account")!;
 if (supabase) mountAccount(panel, supabase);
 else panel.textContent = "当前环境尚未配置账号服务。";
+if (supabase) void gallery(supabase);

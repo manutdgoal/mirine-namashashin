@@ -1,0 +1,67 @@
+{
+  "title": "ダリア",
+  "date": "2026-12-19",
+  "url": "https://www.nogizaka46.com/s/n46/news/detail/102491",
+  "files": [
+    {
+      "name": "0-original.webp",
+      "sha": "ba09421e4c2c1094e10c99b56f820c68924254af534e3500058e7b1921e0edd2",
+      "size": 12184,
+      "w": 272,
+      "h": 384,
+      "variant": "original",
+      "code": "mirine-000-0",
+      "source": "https://jp.mercari.com/item/m25716523744"
+    },
+    {
+      "name": "0-thumbnail.webp",
+      "sha": "9baeb5b5c0ceef1bb511780be1acd032e7f10d1fbe7a42cbc4a11e8adab0c11a",
+      "size": 4308,
+      "w": 136,
+      "h": 192,
+      "variant": "thumbnail",
+      "code": "mirine-000-0",
+      "source": "https://jp.mercari.com/item/m25716523744"
+    },
+    {
+      "name": "1-original.webp",
+      "sha": "fee9b54498c3b3b6fb033c3f95e980868839d5b0f80ac332b916dede95d0d508",
+      "size": 11908,
+      "w": 272,
+      "h": 384,
+      "variant": "original",
+      "code": "mirine-000-1",
+      "source": "https://jp.mercari.com/item/m25716523744"
+    },
+    {
+      "name": "1-thumbnail.webp",
+      "sha": "7b999d2eaa36c616333f60fbe90451ef12da3361df73d7ae3c995707ccd20356",
+      "size": 4266,
+      "w": 136,
+      "h": 192,
+      "variant": "thumbnail",
+      "code": "mirine-000-1",
+      "source": "https://jp.mercari.com/item/m25716523744"
+    },
+    {
+      "name": "2-original.webp",
+      "sha": "833cbd530558286d644335e83cb0e28076a50fab6456f9c2a5d5b00cd94cda46",
+      "size": 8294,
+      "w": 271,
+      "h": 384,
+      "variant": "original",
+      "code": "mirine-000-2",
+      "source": "https://jp.mercari.com/item/m25716523744"
+    },
+    {
+      "name": "2-thumbnail.webp",
+      "sha": "753967662817f48f8886f8524c8d043a4650a8fa8d7b532df7e993d22b925ebe",
+      "size": 2900,
+      "w": 135,
+      "h": 192,
+      "variant": "thumbnail",
+      "code": "mirine-000-2",
+      "source": "https://jp.mercari.com/item/m25716523744"
+    }
+  ]
+}
