@@ -3,8 +3,21 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 const titles = {login:"登录", signup:"注册账号", forgot:"发送重置邮件", reset:"保存新密码", home:"退出登录"};
 type Mode = keyof typeof titles;
 
-function errorMessage(code?: string) {
+function errorMessage(code?: string, message = "", status?: number) {
+  const ref = [status, code && /^[a-z0-9_]{1,64}$/.test(code) ? code : ""].filter(Boolean).join(" / ");
+  const suffix = ref ? "（" + ref + "）" : "";
+  if (/sending (confirmation|recovery|magic link) email/i.test(message))
+    return "邮件发送失败，请联系站长检查 SMTP 发信日志。" + suffix;
+  if (/database error/i.test(message))
+    return "账号数据库写入失败，请联系站长检查注册触发器。" + suffix;
+  if (/fetch failed|failed to fetch|networkerror|load failed/i.test(message))
+    return "浏览器未能连接认证服务，请检查网络或浏览器拦截设置。";
   switch (code) {
+    case "signup_disabled":
+    case "email_provider_disabled": return "站点暂未开放邮箱注册。" + suffix;
+    case "email_address_invalid": return "邮箱地址未被接受，请检查拼写。" + suffix;
+    case "user_already_exists": return "请尝试登录或找回密码。" + suffix;
+    case "captcha_failed": return "人机验证未通过，请联系站长。" + suffix;
     case "invalid_credentials": return "邮箱或密码有误，请重新输入。";
     case "email_not_confirmed": return "请先点击邮件中的验证链接。";
     case "weak_password": return "密码强度不足，请使用更长且包含多种字符的密码。";
@@ -12,7 +25,7 @@ function errorMessage(code?: string) {
     case "email_address_not_authorized": return "站点暂未开放外部邮箱发信。";
     case "over_email_send_rate_limit":
     case "over_request_rate_limit": return "请求过于频繁，请稍后重试。";
-    default: return "操作未完成，请检查网络或稍后重试。";
+    default: return ref ? "认证请求失败，请将以下编号反馈给站长。" + suffix : "未收到有效的认证结果，请刷新页面后重试。";
   }
 }
 
@@ -66,7 +79,7 @@ export function mountAccount(panel: HTMLElement, client: SupabaseClient) {
           : mode === "reset" ? auth.updateUser({password})
           : auth.signOut({scope:"local"}));
         if (result.error) {
-          status.textContent = errorMessage(result.error.code);
+          status.textContent = errorMessage(result.error.code, result.error.message, result.error.status);
           return;
         }
         if (mode === "reset") {
