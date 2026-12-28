@@ -1,4 +1,4 @@
-import { importButton } from "../gallery/pilot";
+import { importButton } from "../gallery/archive";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export async function showRole(box: HTMLElement, client: SupabaseClient, id: string) {
