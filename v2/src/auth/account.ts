@@ -1,3 +1,4 @@
+import { showRole } from "./roles";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const titles = {login:"登录", signup:"注册账号", forgot:"发送重置邮件", reset:"保存新密码", home:"退出登录"};
@@ -36,6 +37,7 @@ export function mountAccount(panel: HTMLElement, client: SupabaseClient) {
   const invalidLink = hash.has("error") || new URLSearchParams(location.search).has("error");
   let recovering = hash.get("type") === "recovery";
   let account = "";
+  let userId = "";
 
   function draw(mode: Mode, message = "") {
     const signed = mode === "home" || mode === "reset";
@@ -58,6 +60,12 @@ export function mountAccount(panel: HTMLElement, client: SupabaseClient) {
         : link("login","返回登录")}</nav>
       <p role="status"></p>`;
     panel.querySelector(".identity")!.textContent = signed ? account : "";
+    if (mode === "home") {
+      const role = document.createElement("div");
+      role.className = "role";
+      panel.querySelector(".identity")!.after(role);
+      setTimeout(() => void showRole(role, client, userId), 0);
+    }
     const status = panel.querySelector("p")!;
     status.textContent = message;
     for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-mode]")) {
@@ -103,6 +111,7 @@ export function mountAccount(panel: HTMLElement, client: SupabaseClient) {
     const email = session?.user.email ?? "";
     if (event === "SIGNED_IN" && account && account === email) return;
     account = email;
+    userId = session?.user.id ?? "";
     draw(session ? (recovering ? "reset" : "home") : "login",
       invalidLink && !session ? "邮件链接无效或已过期，请重新申请。" : "");
   });

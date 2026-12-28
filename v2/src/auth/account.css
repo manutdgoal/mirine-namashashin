@@ -12,3 +12,6 @@
 #account nav{display:flex;justify-content:space-between;gap:10px}
 #account p{color:#684087}
 @media(max-width:800px){.entry{display:block}.entry .hero{padding:32px 0}.shell{padding:20px}#account{padding:24px}}
+#account .role{margin:12px 0 20px;padding:12px 16px;background:#f6f2fb;color:#60467d;border-radius:12px;font-size:14px;line-height:1.9}
+.role summary{cursor:pointer;font-weight:600}
+.role details div{white-space:pre-line;border-top:1px solid #e4dbef;margin-top:6px;padding-top:6px}
