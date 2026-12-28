@@ -94,30 +94,40 @@ export function importButton(box:HTMLElement,client:Client){
  };
 }
 export async function catalog(client:Client){
- const members=await client.from("members").select("id,name_ja").order("sort_order");
- if(!members.data?.length)return;
- const section=document.createElement("section");
- section.className="pilot";
- section.innerHTML='<h2>六期生图鉴</h2><select aria-label="成员"></select> <button>上一页</button> <button>下一页</button><p role="status"></p><div></div>';
- const select=section.querySelector("select")!,status=section.querySelector("p")!,list=section.querySelector("div")!;
+ const section=document.querySelector<HTMLElement>(".shelf")!;
+ const select=section.querySelector("select")!,status=section.querySelector("span")!,list=section.querySelector("#albums")!;
  const [prev,next]=section.querySelectorAll("button");
+ const [query,missing]=section.querySelectorAll("input");
+ const members=await client.from("members").select("id,name_ja").order("sort_order");
+ if(!members.data?.length){status.textContent="目录读取失败，请刷新。";return}
  for(const m of members.data)select.add(new Option(m.name_ja,m.id));
+ async function fetchRows(id:string){
+  return client.from("photo_series").select("title,category,release_date,expected_count,photos(catalog_code,source_url,photo_assets(storage_bucket,object_path,crop_pct,sha256,variant))").eq("legacy_member",id).order("release_date",{ascending:false}).order("legacy_index");
+ }
  let page=0,version=0;
  async function load(){
-  const v=++version;
-  prev.disabled=next.disabled=true;
+  const turn=++version;
+  prev.disabled=next.disabled=query.disabled=missing.disabled=true;
   list.replaceChildren();status.textContent="读取中…";
-  const result=await client.from("photo_series").select("title,release_date,expected_count,photos(catalog_code,source_url,photo_assets(storage_bucket,object_path,crop_pct,sha256,variant))",{count:"exact"}).eq("legacy_member",select.value).gt("legacy_index",0).order("release_date",{ascending:false}).order("legacy_index").range(page*4,page*4+3);
-  if(v!==version)return;
-  if(result.error){status.textContent="全员目录暂未就绪，试点写真仍可查看。";return}
-  const count=result.count??0;
-  status.textContent=count?"第 "+(page+1)+" / "+Math.ceil(count/4)+" 页 · "+count+" 套（不含上方试点）":"这位成员还没有其他已导入的系列。";
-  prev.disabled=!page;next.disabled=(page+1)*4>=count;
+  const {data,error}=await fetchRows(select.value);
+  if(turn!==version)return;
+  if(error){status.textContent="目录读取失败，请刷新。";return}
+  query.disabled=missing.disabled=false;
+  const normalize=(s:string)=>s.normalize("NFKC").toLowerCase().trim();
+  function render(){
+   const v=++version;
+   list.replaceChildren();
+   const rows=data!.filter(r=>(!missing.checked||r.photos.length<r.expected_count)&&normalize([r.title,r.category,r.release_date].join(" ")).includes(normalize(query.value)));
+   const total=rows.reduce((n,r)=>n+r.photos.length,0);
+   const absent=rows.reduce((n,r)=>n+r.expected_count,0)-total;
+   const pages=Math.ceil(rows.length/6);
+   status.textContent=rows.length?rows.length+" 套 · "+total+" 张 · 缺 "+absent+" 张　"+(page+1)+" / "+pages:"没有匹配的系列";
+   prev.disabled=!page;next.disabled=page+1>=pages;
   const cache=new Map<string,Promise<ImageBitmap>>();
-  for(const r of result.data){
+  for(const r of rows.slice(page*6,page*6+6)){
    const title=document.createElement("h3"),grid=document.createElement("div");
    title.textContent=r.title+" · "+r.release_date+"　"+r.photos.length+"/"+r.expected_count;
-   grid.className="shots";list.append(title,grid);
+   const card=document.createElement("article");grid.className="shots";card.append(title,grid);list.append(card);if(r.photos.length<r.expected_count){title.className="partial";title.textContent+=" · 待补 "+(r.expected_count-r.photos.length)+" 张"}
    for(const photo of r.photos.sort((a,b)=>a.catalog_code.localeCompare(b.catalog_code))){
     const a=photo.photo_assets.find(x=>x.variant==="original");
     if(!a)continue;
@@ -151,9 +161,12 @@ export async function catalog(client:Client){
     paint().catch(()=>{btn.textContent="图片读取失败"});
    }
   }
+  }
+  query.oninput=missing.onchange=()=>{page=0;render()};
+  prev.onclick=()=>{page--;render()};
+  next.onclick=()=>{page++;render()};
+  render();
  }
  select.onchange=()=>{page=0;void load()};
- prev.onclick=()=>{page--;void load()};next.onclick=()=>{page++;void load()};
- document.querySelector(".shell")!.append(section);
  await load();
 }

@@ -1,0 +1,26 @@
+.topbar nav{display:flex;align-items:center;gap:14px;font-size:13px}
+.topbar nav a{color:#625674}
+.topbar button,.shelf button,#filters select,#filters input[type=search]{border:1px solid #e4dced;background:white;border-radius:12px;padding:10px 14px;color:#60477c;font:inherit;cursor:pointer}
+#login{background:#745897;color:white}
+#profile{border:0;border-radius:22px;width:min(420px,94vw);padding:0}
+#profile::backdrop,.shelf dialog::backdrop{background:#29174288}
+#profile>form button{position:absolute;right:20px;top:22px;font-size:24px;background:none;border:none;cursor:pointer}
+.shelf{padding-top:36px}
+.shelf small{letter-spacing:2px;color:#796192;font-size:11px}
+.shelf h1{margin:6px 0 24px;font-size:clamp(28px,4vw,44px)}
+#filters,#pages{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}
+#filters input[type=search]{flex:1;min-width:170px;cursor:text}
+#filters label{white-space:nowrap}
+#pages{margin:18px 0;color:#705986;font-size:13px}
+#pages span{margin-right:auto}
+#pages button{padding:6px 10px}
+#pages :disabled{opacity:.45}
+#albums{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px}
+#albums article{background:white;border-radius:20px;padding:18px;box-shadow:0 6px 25px #30174e08}
+#albums h3{font-size:15px;margin:0 0 14px}
+#albums .partial{color:#9a5429}
+#albums .shots button{padding:3px;border:0;background:#f8f6fa;cursor:zoom-in}
+#albums canvas{width:100%;height:clamp(138px,17vw,218px);object-fit:contain}
+.shelf dialog{border:0;border-radius:15px;text-align:center}
+.shelf dialog canvas{max-width:78vw;max-height:72vh;display:block;margin:auto}
+@media(max-width:600px){.topbar nav{gap:6px;font-size:12px}.topbar nav a{display:none}#pages span{width:100%}#albums article{padding:12px}.shots{gap:5px}.shell{padding:16px}#filters select{max-width:42%}}
