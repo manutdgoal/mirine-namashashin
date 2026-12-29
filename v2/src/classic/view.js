@@ -1,3 +1,4 @@
+import {shuffledRound,unpackThumbnails,searchIndex} from './catalogTools'
 import {ui} from "../lib/ui"
 export function start(hub,snapshot,cloud,profile,center){
 const {members}=snapshot,sets=snapshot.series.filter(x=>x.i<1000);
@@ -1288,14 +1289,7 @@ async function readThumbnails({file,entries}){
  const res=await fetch('./archive/'+file,{cache:'force-cache'})
  if(!res.ok)throw Error('thumbnail file')
  const pack=await res.blob()
- let offset=0
- const images=entries.map(([key,size])=>{
-  const image=pack.slice(offset,offset+size,'image/webp')
-  offset+=size
-  return [key,image]
- })
- if(offset!==pack.size)throw Error('thumbnail size')
- return images
+ return unpackThumbnails(pack,entries)
 }
 
 function touchGroup(name){
@@ -1816,16 +1810,7 @@ const memberNotes=(()=>{
   el.title=text
   el.setAttribute('aria-label',text)
  }
- function shuffle(previous){
-  const order=(previous?.order||stories[slug]).slice()
-  // Fisher–Yates, leaving the previous round's last two notes out of the first draw.
-  for(let i=0;i<order.length-1;i++){
-   const end=previous&&i<2&&order.length>=4?order.length-2:order.length
-   const j=i+Math.floor(Math.random()*(end-i))
-   ;[order[i],order[j]]=[order[j],order[i]]
-  }
-  return {order,page:0}
- }
+ function shuffle(previous){return shuffledRound(stories[slug],previous?.order)}
  function renderPairs(){
   const {order}=rounds.get(slug)
   const fragment=document.createDocumentFragment()
@@ -2024,7 +2009,7 @@ function framed(ref,alt){
  return `<svg class="framed" role="img" aria-label="${alt}" viewBox="0 0 ${w} ${h}"><defs><clipPath id="${id}"><rect width="${w}" height="${h}"/></clipPath></defs><g clip-path="url(#${id})"><image href="${asset(ref.pic)}" x="${-x*W/100}" y="${-y*H/100}" width="${W}" height="${H}"/></g></svg>`
 }
 let allShots,allSlots,fullShots
-const norm=s=>s.normalize("NFKC").toLowerCase().replaceAll('增','増').replace(/[「」・\s.\-\/年月]/g,'')
+const findSets=searchIndex(x=>[memberWords,albumLocale.searchWords(x),x.date,x.date.slice(0,7).replace('-0','-'),x.cat=='福袋'?x.name.slice(0,4)+'福袋'+x.c.at(-1):'',x.labels.some(u=>u.includes('ヨリ'))?'寄り より 中 ちゅう 引き ひき 近景 全身':'',x.name,x.c,x.route,x.q,x.aliases||'',x.labels.join(' '),x.name.replace('スペシャル','special'),x.name.replace('クリスマス','圣诞').replace('ハロウィン','万圣节').replace('ブレザー','西装')].join(' '))
 const keys=x=>x.labels.map((_,j)=>x.i+'-'+j),count=x=>keys(x).filter(k=>state.got[k]).length,ownedpic=x=>keys(x).map(k=>images[k]).find(Boolean)
 const yen=v=>'¥'+v.toLocaleString('ja-JP')
 const opts=(ls,val='')=>ls.map(([k,s])=>`<option value="${k}" ${k==val?'selected':''}>${s}</option>`).join('')
@@ -2070,7 +2055,8 @@ const own=view==='owned'&&ownedpic(x),num=count(x),tag=own?T("我的图片"):pre
 return `<article class="card"><button class="open" data-open="${x.i}"><div class="cover" style="--back:${color[x.i%5]}">${(!own&&externalCard(x,true))||image(own||thumbnail(x),T(x.name),null,true)}<span class="tag">${x.n} ${T("张")}</span>${tag?'<span class="kind">'+tag+'</span>':''}</div><h3 class="name" title="${T(x.name)}">${T(x.short||x.name)}</h3><div class="meta">${x.date.replaceAll('-','.')} · ${T(x.c)}</div><div class="foot">${stars(x)}<strong class="${num==x.n?'yes':''}">${num==x.n?T("✓ コンプ"):num+' / '+x.n}</strong></div></button>${fav(x)}</article>`}
 function render(){
 if(atIndex)return
-let qt=field("q").trim(),data=sets.filter(x=>(view=='all'||(view=='liked'?state.fav[x.i]:count(x)>0))&&(!sz||x.n===sz)&&x.date.startsWith(field('month'))&&(!field('chan')||x.cat==field('chan'))&&qt.split(/\s+/).every(term=>norm([memberWords,albumLocale.searchWords(x),x.date,x.date.slice(0,7).replace('-0','-'),x.cat=='福袋'?x.name.slice(0,4)+'福袋'+x.c.at(-1):'',x.labels.some(u=>u.includes('ヨリ'))?'寄り より 中 ちゅう 引き ひき 近景 全身':'',x.name,x.c,x.route,x.q,x.aliases||'',x.labels.join(' '),x.name.replace('スペシャル','special'),x.name.replace('クリスマス','圣诞').replace('ハロウィン','万圣节').replace('ブレザー','西装')].join(' ')).includes(norm(term)))&&(mode=='any'||(mode=='added'?(memberIndex?x.added:!!x.meta):mode=='done'?count(x)==x.n:mode=='missing'?count(x)<x.n:mode=='last'?count(x)==x.n-1&&count(x)>0:mode=='photos'?ownedpic(x):mode=='prices'?x.samples:mode=='completePics'?!x.check:mode=='noPics'?!x.filled:x.check)))
+const qt=field("q").trim(),matches=findSets(qt),month=field("month"),channel=field("chan")
+let data=sets.filter(x=>(view=='all'||(view=='liked'?state.fav[x.i]:count(x)>0))&&(!sz||x.n===sz)&&x.date.startsWith(month)&&(!channel||x.cat===channel)&&matches(x)&&(mode=='any'||(mode=='added'?(memberIndex?x.added:!!x.meta):mode=='done'?count(x)==x.n:mode=='missing'?count(x)<x.n:mode=='last'?count(x)==x.n-1&&count(x)>0:mode=='photos'?ownedpic(x):mode=='prices'?x.samples:mode=='completePics'?!x.check:mode=='noPics'?!x.filled:x.check)))
 el('newsets').setAttribute('aria-pressed',String(mode==='added'))
 let total=sets.reduce((v,x)=>v+x.n,0),num=sets.reduce((v,x)=>v+count(x),0),full=sets.filter(x=>count(x)==x.n).length
 H('#progress',`<span class="pair"><b>${albumLocale.jp?"コンプ":T("已集齐")}</b><span>${full} / ${sets.length} ${T("套")}</span></span><div class="track"><i style="width:${num/total*100}%"></i></div><small>${T("已收集")} ${num} / ${total} ${T("张")}</small>`)

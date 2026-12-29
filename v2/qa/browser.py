@@ -1,0 +1,114 @@
+"""Run against the built V2 preview. No requests are forwarded outside localhost."""
+import os
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+
+base = "http://127.0.0.1:4180/mirine-namashashin/v2/"
+user = dict(id="00000000-0000-4000-8000-000000000001",email="fixture@example.org",user_metadata={})
+photo = dict(id="p",catalog_code="mirine-000-0",photo_assets=[])
+sample = Path("public/pilot/0-original.webp")
+favorites, tickets, reviews, errors, uploads = [], [], [], [], []
+admin = False
+
+def mock(route):
+    req = route.request
+    url = req.url
+    if url.startswith("http://127.0.0.1:4180/"):
+        return route.continue_()
+    data = []
+    if "/auth/v1/signup" in url:
+        data = user
+    elif "/auth/v1/token" in url:
+        data = dict(user=user,access_token="fixture",token_type="bearer",refresh_token="fixture",expires_in=3600)
+    elif "/auth/v1/user" in url:
+        data = user
+    elif "/user_roles?" in url:
+        data = [dict(role="admin" if admin else "member")]
+    elif "/rpc/is_admin" in url:
+        data = admin
+    elif "/photos?" in url:
+        data = [photo]
+    elif "/favorites?" in url:
+        if req.method=="POST":
+            favorites.extend(req.post_data_json)
+        data = favorites
+    elif "/storage/v1/object/" in url:
+        if req.method=="GET":
+            return route.fulfill(path=sample,content_type="image/webp")
+        uploads.append(url)
+        data = {"Key":"test.webp"}
+    elif "/rpc/mirine_submit" in url:
+        form = req.post_data_json
+        data = "00000000-0000-4000-8000-000000000002"
+        tickets.append(dict(id=data,asset_path=form["path"],status="pending",created_at="2026-12-29",
+                            payload=dict(key=f"{form['idx']}-{form['pos']}",credit=form["credit"],description=form["description"])))
+    elif "/submissions?" in url:
+        data = tickets
+    elif "/rpc/mirine_review" in url:
+        reviews.append(req.post_data_json)
+        tickets.clear()
+    route.fulfill(json=data)
+
+with sync_playwright() as p:
+    browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'))
+    page=browser.new_page(viewport={"width":390,"height":850},service_workers="block")
+    page.route("**/*",mock)
+    page.on("pageerror",lambda e:errors.append(str(e)))
+    page.set_default_timeout(15000)
+    L=page.locator
+    page.goto(base+"?lang=zh-CN&member=mirine")
+    L("#account").first.click()
+    L("[data-mode=signup]").click()
+    for action in ("signup","login"):
+        L("[name=email]").fill(user["email"])
+        L("[name=password]").fill("fixture-only")
+        L("#cloudProfile [type=submit]").click()
+        if action=="signup":
+            expect(L("#cloudProfile p[role=status]")).to_contain_text("验证邮件")
+    expect(L("#account").first).to_have_text("我的账号")
+    L("#q").fill("增田 ダリア ２０２６年１２月")
+    expect(L('#gallery [data-open="0"]').first).to_be_visible()
+    L('#gallery [data-like="0"]').click()
+    expect(L('#gallery [data-like="0"]')).to_have_attribute("aria-pressed","true")
+    assert favorites[0]["user_id"]==user["id"]
+    page.reload()
+    expect(L('#gallery [data-like="0"]')).to_have_attribute("aria-pressed","true")
+    print("PASS auth, search and favorite after reload",flush=True)
+    L("#contribute").click()
+    hub=L("#communityBox")
+    assert not hub.get_by_text("审核台",exact=True).count()
+    hub.locator("input[type=radio]").first.check()
+    hub.locator("[name=credit]").fill("Fixture <b>test</b>")
+    hub.locator("input[type=checkbox]").check()
+    file=hub.locator("input[type=file]")
+    file.set_input_files(dict(name="sample.txt",mimeType="text/plain",buffer=b"test"))
+    hub.locator("form button").click()
+    expect(hub.locator("[role=status]")).to_contain_text("15 MB")
+    assert not uploads
+    file.set_input_files(sample)
+    hub.locator("form button").click()
+    expect(hub.locator("header b")).to_have_text("已提交审核")
+    assert len(uploads)==1 and len(tickets)==1
+    print("PASS upload validation and submission",flush=True)
+    admin=True
+    page.set_viewport_size({"width":1366,"height":900})
+    page.reload()
+    L("#review").click()
+    expect(hub.locator("article")).to_contain_text("Fixture <b>test</b>")
+    assert not hub.locator("article b").count()
+    hub.get_by_text("查看并审核",exact=True).click()
+    hub.get_by_text("要求修改",exact=True).click()
+    expect(hub.locator("[role=status]")).to_contain_text("请填写审核意见")
+    hub.locator("textarea").fill("Fixture")
+    hub.get_by_text("要求修改",exact=True).click()
+    expect(hub.locator("main")).to_contain_text("暂无记录")
+    assert reviews[0]["decision"]=="needs_changes"
+    page.keyboard.press("Escape")
+    for lang,title in [("ja","マイアカウント"),("zh-TW","我的帳號"),("zh-CN","我的账号")]:
+        L(".langChoice:visible").first.select_option(lang)
+        L("#account").first.click()
+        expect(L("#cloudProfile h2")).to_have_text(title)
+        page.keyboard.press("Escape")
+    assert not errors,errors
+    print("PASS review, plain-text attribution and language switching")
+    browser.close()
