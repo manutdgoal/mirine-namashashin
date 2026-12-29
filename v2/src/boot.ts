@@ -6,6 +6,11 @@ if(compact) {
     if(back){back.href="./";back.textContent="经典版"}
   });
 }else{
+  for(const href of ['./archive/catalog.bin','./feed/latest.json']){
+    const link=document.createElement('link');
+    Object.assign(link,{rel:'preload',as:'fetch',crossOrigin:'anonymous',href});
+    document.head.append(link);
+  }
   if(params.has('member')) document.documentElement.classList.add('opening-book');
   void import("./classic/start").catch(()=>{
     document.documentElement.classList.remove('opening-book');

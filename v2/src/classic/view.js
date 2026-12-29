@@ -1276,10 +1276,10 @@ const T=albumLocale.translate
 
 
 
-const loadedGroups=new Set(),waiting=new Map()
+const loadedGroups=new Map(),waiting=new Map()
 window.mirineAssets=Object.create(null)
 async function readThumbnails({file,entries}){
- const res=await fetch('./archive/'+file)
+ const res=await fetch('./archive/'+file,{cache:'force-cache'})
  if(!res.ok)throw Error('thumbnail file')
  const pack=await res.blob()
  let offset=0
@@ -1292,20 +1292,38 @@ async function readThumbnails({file,entries}){
  return images
 }
 
+function touchGroup(name){
+ const entries=loadedGroups.get(name)
+ loadedGroups.delete(name)
+ loadedGroups.set(name,entries)
+}
 function needGroup(name){
  if(loadedGroups.has(name))return Promise.resolve()
  if(waiting.has(name))return waiting.get(name)
  const target=members.find(m=>m.slug+'-list'===name)
  const task=Promise.all(target.thumbnails.map(readThumbnails)).then(groups=>{
+  const keys=[]
   for(const [key,image] of groups.flat()){
    if(key in window.mirineAssets)continue
+   keys.push(key)
    Object.defineProperty(window.mirineAssets,key,{configurable:true,get(){
     const url=URL.createObjectURL(image)
-    Object.defineProperty(window.mirineAssets,key,{value:url})
+    Object.defineProperty(window.mirineAssets,key,{value:url,configurable:true})
     return url
    }})
   }
-  loadedGroups.add(name)
+  loadedGroups.set(name,keys)
+  // A late download must never evict the visible book.
+  for(const [group,entries] of loadedGroups){
+   if(loadedGroups.size<=3)break
+   if(group===member.slug+'-list')continue
+   for(const key of entries){
+    const url=Object.getOwnPropertyDescriptor(window.mirineAssets,key)?.value
+    if(url)URL.revokeObjectURL(url)
+    delete window.mirineAssets[key]
+   }
+   loadedGroups.delete(group)
+  }
  }).finally(()=>waiting.delete(name))
  waiting.set(name,task)
  return task
@@ -1904,7 +1922,7 @@ const originals=new Map(catalog.flatMap(x=>x.shots.map((shot,j)=>[x.i+'-'+j,shot
 document.addEventListener('load',e=>{if(e.target.matches?.('img.refimg'))e.target.classList.add('done')},true)
 document.addEventListener('error',e=>{if(e.target.matches?.('img.refimg')&&typeof fail==='function')fail(e.target)},true)
 ;
-function initGallery(){
+function initGallery(sync){
 const $=s=>document.querySelector(s), H=(s,html)=>$(s).innerHTML=html
 const icons={search:'<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2M12 17v.1"/>',heart:'<path d="M12 21 3 12C-2 5 6 0 12 6c6-6 14-1 9 6Z"/>',close:'<path d="M5 5l14 14M19 5 5 19"/>',add:'<path d="M12 4v16M4 12h16"/>',ok:'<path d="m4 12 5 5L20 6"/>',pic:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 6-5 4 4 3-2 5 4"/>',up:'<path d="M4 15v5h16v-5M12 16V3m-5 5 5-5 5 5"/>',star:'<path d="m12 2 3 6.4L22 10l-5 4.7L18 22l-6-3.7L6 22l1-7.3L2 10l7-1.6Z"/>'}
 const icon=(k,z=20)=>`<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true">${icons[k]}</svg>`
@@ -1984,13 +2002,6 @@ if(i===4)x.route+=[5004,6004,9004,10004].includes(x.i)?' 黑白和浅紫两套�
 if(i===73)x.route+=' 可核对照片下沿的 SRCL 编号，完全限定为 13500，初回 A、B、C 分别为 13506、13509、13512。'
 
 }
-for(const {slot,credit} of hub.records){
- const [i,j]=slot.split('-').map(Number),x=catalog.find(x=>x.i===i)
- if(!x?.shots[j])continue
- const shot=x.shots[j]
- if(!shot.pic)x.filled++
- Object.assign(shot,{pic:'community/'+slot,credit,frame:null,note:'',link:null,url:null})
-}
 catalog.forEach(prep)
 const byId=new Map(catalog.map(x=>[x.i,x]))
 let jumpToBook=href=>location.assign(href)
@@ -2059,7 +2070,13 @@ el('mode').onchange=()=>{mode=field('mode');render()}
 if(filtered)el('reset').onclick=()=>go(view)
 let group=field('order')=='rare'?x=>x.live?T("待评定"):T("稀有度 {0} 星",x.rare):x=>formatMonth(x.date.slice(0,7))
 if(field('order')=='old')data.reverse();if(field('order')=='rare')data.sort((a,b)=>b.rare-a.rare)
-H('#gallery',Array.from(new Set(data.map(group))).map(m=>{let a=data.filter(x=>group(x)==m);return `<h2 class="month">${m} <small>${a.length} ${T("套")}</small></h2><div class="grid">${a.map(tile).join('')}</div>`}).join('')||`<div class="empty">${view==='owned'?T("还没有符合条件的生写真，点进套装勾选已拥有的款式。"):view==='liked'?T("这里还没有匹配的收藏，点击卡片上的爱心即可收藏。"):T("没有匹配的套装，请尝试其他关键词。")}<button class="primary" id="backall">${T("查看全部图鉴")}</button></div>`)
+const groups=new Map()
+for(const x of data){
+ const label=group(x)
+ if(!groups.has(label))groups.set(label,[])
+ groups.get(label).push(x)
+}
+H('#gallery',Array.from(groups,([m,a])=>{return `<h2 class="month">${m} <small>${a.length} ${T("套")}</small></h2><div class="grid">${a.map(tile).join('')}</div>`}).join('')||`<div class="empty">${view==='owned'?T("还没有符合条件的生写真，点进套装勾选已拥有的款式。"):view==='liked'?T("这里还没有匹配的收藏，点击卡片上的爱心即可收藏。"):T("没有匹配的套装，请尝试其他关键词。")}<button class="primary" id="backall">${T("查看全部图鉴")}</button></div>`)
 if(el('backall'))el('backall').onclick=()=>go('all')
 }
 function go(k){view=k;sz=0;mode='any';['month','chan','q'].forEach(t=>el(t).value='');el('order').value='new';render();window.scrollTo(0,0)}
@@ -2345,7 +2362,7 @@ function enableBookNavigation(onChange){
   const group=member.slug+'-list'
   const gallery=el('gallery')
   gallery.setAttribute('aria-busy','false')
-  if(loadedGroups.has(group))return
+  if(loadedGroups.has(group))return touchGroup(group)
   gallery.setAttribute('aria-busy','true')
   needGroup(group).then(()=>{
    if(id!==revision)return
@@ -2429,6 +2446,7 @@ function popup(title,body){
  modal.scrollTop=0
 }
 function retryHub(){
+ if(loadingHub)return popup('共创中心','<p id="loadingHub">正在同步共创数据，请稍候…</p>')
  popup('共创中心','<p>未能读取共创数据，部分补图可能暂未显示。</p><button class="primary" id="retryHub">刷新重试</button>')
  el('retryHub').onclick=()=>location.reload()
 }
@@ -2443,7 +2461,8 @@ function submissionChoices(target=''){
  .map(key=>({key,title:titleOf(key)+' · '+x.date,series:T(x.name),pose:T(x.labels[Number(key.split('-')[1])]),date:x.date,missing:!originals.get(key)?.pic})))
  return {name:(item?memberFor(item.i):member).name,rows}
 }
-const nativeHub=hub.ready?hub.mount(modal,submissionChoices,titleOf,profile,show,body=>hub.releases.draw(body,watchData,members,catalog.filter(x=>!x.live||x.approved))):null
+let nativeHub=null,loadingHub=true
+for(const id of ['frontCredits','credits','contribute'])el(id).disabled=true
 modal.addEventListener('close',()=>{delete modal.dataset.credits;modal.innerHTML=''
  if(/^#(offer|account|members)/.test(location.hash))history.replaceState(null,'',location.pathname+location.search)})
 document.addEventListener('click',e=>{
@@ -2457,8 +2476,9 @@ el('frontCredits').onclick=el('credits').onclick=credits
 el('contribute').onclick=()=>pick()
 function refreshLanguageUI(){refreshStats()}
 function refreshStats(){
- for(const {id:slugId,index:code} of members){const id=slugId+'Stats';
-  const list=catalog.filter(x=>memberFor(x.i)===members[code])
+ const books=new Map(members.map(m=>[m,[]]))
+ for(const x of catalog)books.get(memberFor(x.i))?.push(x)
+ for(const [book,list] of books){const id=book.id+'Stats'
   const total=list.reduce((n,x)=>n+x.n,0),got=list.reduce((n,x)=>n+count(x),0),filled=list.reduce((n,x)=>n+x.filled,0)
   el(id).innerHTML='<span>'+list.length+(" "+T("条记录")+"</span><span>"+T("单图")+" ")+filled+' / '+total+'</span>'+(got?("<span>"+T("拥有")+" ")+got+'</span>':'')
  }
@@ -2469,14 +2489,43 @@ function refreshStats(){
 }
 refreshStats()
 center?.(()=>!synced||busy?null:{members,open:show,rows:catalog.map(x=>({member:memberFor(x.i),i:x.i,date:x.date,title:T(x.name),liked:!!state.fav[x.i],slots:x.labels.map((l,j)=>({label:T(l),got:!!state.got[x.i+"-"+j],local:!x.shots[j]?.pic}))}))})
-const route=location.hash.slice(1)
-if(route==='account')profile()
-else if(route==='members')credits()
-else if(route==='offer'||route.startsWith('offer-'))pick(route.slice(6))
-else if(route==='review'&&nativeHub)nativeHub.review()
-else if(route==='review')retryHub()
-
-watchPanel(popup,show,null)
+if(location.hash==='#account')profile()
+sync.then(([feed])=>{
+ const initial=catalog.length
+ insertLive(feed)
+ const added=catalog.slice(initial)
+ for(const x of added){prep(x);byId.set(x.i,x)}
+ const newShots=[]
+ for(const {slot,credit} of hub.records){
+  const [i,j]=slot.split('-').map(Number),x=byId.get(i)
+  if(!x?.shots[j])continue
+  if(cur===x&&dlg.open)newShots.push(j)
+  const shot=x.shots[j]
+  if(!shot.pic)x.filled++
+  x.check=x.filled<x.n
+  Object.assign(shot,{pic:'community/'+slot,credit,frame:null,note:'',link:null,url:null})
+ }
+ const month=field('month'),channel=field('chan')
+ if(newShots.length){
+  if(tab==='album')album()
+  for(const j of newShots)void loadShot(cur,j)
+ }
+ prepareBook()
+ if(!atIndex){el('month').value=month;el('chan').value=channel}
+ refreshStats()
+ render()
+ loadingHub=false
+ if(el('loadingHub'))modal.close()
+ for(const id of ['frontCredits','credits','contribute'])el(id).disabled=false
+ nativeHub=hub.ready?hub.mount(modal,submissionChoices,titleOf,profile,show,body=>hub.releases.draw(body,watchData,members,catalog.filter(x=>!x.live||x.approved))):null
+ watchPanel(popup,show,null)
+ const route=location.hash.slice(1)
+ if(added.some(x=>route==='set-'+x.i))routeHash()
+ else if(route==='members')credits()
+ else if(route==='offer'||route.startsWith('offer-'))pick(route.slice(6))
+ else if(route==='review'&&nativeHub)nativeHub.review()
+ else if(route==='review')retryHub()
+})
 enableBookNavigation(refreshStats)
 if(who.logged)cloud.read().then(()=>{
  for(const [key,id] of cloud.byKey){
@@ -2487,5 +2536,5 @@ if(who.logged)cloud.read().then(()=>{
 }).catch(()=>{syncError=true;refreshStats()})
 }
 globalThis.offlineReleases=snapshot.offline
-Promise.all([readReleases(),hub.init(),hub.releases.read()]).then(([feed])=>{insertLive(feed);initGallery()})
+initGallery(Promise.all([readReleases(),hub.init(),hub.releases.read()]))
 }
