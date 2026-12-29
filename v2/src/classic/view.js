@@ -1,4 +1,4 @@
-export function start(snapshot,cloud,profile,center){
+export function start(hub,snapshot,cloud,profile,center){
 const {members}=snapshot,sets=snapshot.series.filter(x=>x.i<1000);
 // Keys are the canonical text in the original edition. Never translate data used as IDs,
 // member names, query terms for Japanese marketplaces, credits or submission content.
@@ -1972,6 +1972,13 @@ if(i===4)x.route+=[5004,6004,9004,10004].includes(x.i)?' 黑白和浅紫两套�
 if(i===73)x.route+=' 可核对照片下沿的 SRCL 编号，完全限定为 13500，初回 A、B、C 分别为 13506、13509、13512。'
 
 }
+for(const {slot,credit} of hub.records){
+ const [i,j]=slot.split('-').map(Number),x=catalog.find(x=>x.i===i)
+ if(!x?.shots[j])continue
+ const shot=x.shots[j]
+ if(!shot.pic)x.filled++
+ Object.assign(shot,{pic:'community/'+slot,credit,frame:null,note:'',link:null,url:null})
+}
 catalog.forEach(prep)
 const byId=new Map(catalog.map(x=>[x.i,x]))
 let jumpToBook=href=>location.assign(href)
@@ -2288,7 +2295,7 @@ function enableBookNavigation(onChange){
 window.addEventListener('hashchange',routeHash)
 routeHash()
 ;
-// This distribution reads public approvals only. Authentication and writes stay on the community site.
+// Keep the legacy entry available until migration 0005 is applied.
 const modal=el('communityBox')
 const memberUrl=()=>albumLocale.url(apiRoot+'/?v=27&member='+member.slug,true)
 const siteLink=(hash,label)=>'<a class="primary" target="_blank" rel="noopener noreferrer" href="'+safe(memberUrl())+'#'+hash+'">'+label+' ↗</a>'
@@ -2300,6 +2307,7 @@ function popup(title,body){
  modal.scrollTop=0
 }
 function pick(k=''){
+ if(nativeHub)return nativeHub.offer(k)
  if(k&&!originals.has(k))return
  const item=k?originals.get(k):null
  const label=item?.pic?T("提交更高清版本"):T("投稿补图")
@@ -2307,11 +2315,13 @@ function pick(k=''){
 }
 const titleOf=k=>{const [i,j]=k.split('-').map(Number),x=byId.get(i);return x?(memberFor(i).name+' · '+T(x.name)+' · '+T(x.labels[j])):k}
 function credits(){
+ if(nativeHub)return nativeHub.credits()
  let details=publicShots.map(r=>'<div class="coitem"><button data-enlarge="'+r.id+'"><img loading="lazy" src="'+imagePath(r.id)+("\" alt=\""+T("查看供图")+"\"></button><div><b>")+safe(r.credit)+'</b><br>'+safe(titleOf(r.slot))+'<div class="coactions"><button class="slim" data-viewset="'+r.slot.split('-')[0]+("\">"+T("查看套装")+"</button></div></div></div>")).join('')
  if(!details)details=note(({pending:T("正在读取公开投稿…"),offline:T("暂时无法读取公开投稿。内置图鉴和本机收藏仍可使用。"),ready:T("还没有公开投稿。")})[cloudState])
  popup(T("图鉴共创者"),note(T("感谢每位补图和提供高清版本的同好。"))+details+siteLink('members',T("在共创站查看")))
  modal.dataset.credits='1'
 }
+const nativeHub=hub.ready?hub.mount(modal,()=>catalog.filter(x=>!x.live&&x.i<1000000).flatMap(x=>keys(x).map(key=>({key,title:titleOf(key)+' · '+x.date,missing:!originals.get(key)?.pic}))),titleOf,profile,show):null
 modal.addEventListener('close',()=>{delete modal.dataset.credits;modal.innerHTML=''
  if(/^#(offer|account|members)/.test(location.hash))history.replaceState(null,'',location.pathname+location.search)})
 document.addEventListener('click',e=>{
@@ -2342,6 +2352,7 @@ const route=location.hash.slice(1)
 if(route==='account')profile()
 else if(route==='members')credits()
 else if(route==='offer'||route.startsWith('offer-'))pick(route.slice(6))
+else if(route==='review'&&nativeHub)nativeHub.review()
 else if(route==='review')popup(T("审核台"),note(T("请使用站长账号在共创站审核投稿。"))+siteLink('review',T("进入共创站")))
 
 watchPanel(popup,show,null)
@@ -2356,5 +2367,5 @@ if(who.logged)cloud.read().then(()=>{
 }).catch(()=>{syncError=true;refreshStats()})
 }
 globalThis.offlineReleases=snapshot.offline
-readReleases().finally(initGallery)
+Promise.allSettled([readReleases(),hub.init()]).then(initGallery)
 }

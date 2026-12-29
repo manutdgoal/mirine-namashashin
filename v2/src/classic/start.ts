@@ -1,3 +1,4 @@
+import {Community} from "./community";
 import {installCenter} from "./center";
 import "./theme.css";
 import markup from "./layout.html?raw";
@@ -32,7 +33,8 @@ async function init(){
    if(event==="PASSWORD_RECOVERY")profile();
  });
  if(recovery)profile();
- start(catalog,new Cloud(supabase,id),profile,id ? installCenter.bind(null,root,auth,supabase,id) : null);
+ const hub=new Community(supabase,id);
+ start(hub,catalog,new Cloud(supabase,id),profile,id ? installCenter.bind(null,root,auth,supabase,id) : null);
 }
 void init().catch(()=>{
  document.documentElement.classList.remove("opening-book");
