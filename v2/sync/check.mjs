@@ -11,6 +11,7 @@ for(const x of d.releases){
  assert(!targets.has(x.i))
  targets.set(x.i,x.slug)
 }
+for(const review of d.reviews||[])for(const x of review.entries){assert.equal(people[x.i%1000].slug,x.slug);targets.set(x.i,x.slug)}
 for(const r of [...d.prices,...d.previews])assert.equal(targets.get(r.i),r.slug)
 const hit={member:'mirine',title:'増田三莉音 ダリア コンプ'}
 const target={slug:'mirine',name:'ダリア',n:3,date:'2026-12-19'}

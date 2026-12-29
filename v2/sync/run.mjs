@@ -30,7 +30,22 @@ for(const k of ['news','shop']){
  }catch{record(k,false,true,'未完成，保留上次结果')}
 }
 data.pending=[...drafts.values()].slice(-100)
-const targets=[...existing.map(([slug,name,date,,n,i])=>({slug,name,date,n,i})),...data.releases].filter(t=>t.n===3&&Date.parse(t.date)>now-61*86400000)
+// Approved entries override their preview IDs. A missing migration must not interrupt the official scan.
+let reviews=data.reviews||[]
+try{
+ const fresh=[]
+ for(let offset=0;;offset+=500){
+  const url='https://nntwbkawrtvpvtryfmvj.supabase.co/rest/v1/rpc/mirine_release_catalog?limit=500&offset='+offset
+  const {stdout}=await run('curl',['-fsS','--max-time','20','-H','apikey: sb_publishable_Cu9xGzrBxGf98FYA35gzqw_FUnYZBU0',url],{maxBuffer:5000000})
+  const page=JSON.parse(stdout)
+  if(!Array.isArray(page))throw Error()
+  fresh.push(...page)
+  if(page.length<500)break
+ }
+ data.reviews=reviews=fresh
+}catch{console.warn('Release decisions unavailable; keeping last snapshot')}
+const current=[...data.releases.filter(x=>!reviews.some(r=>r.source===x.source&&r.original_name===x.name)),...reviews.flatMap(r=>r.entries)]
+const targets=[...existing.map(([slug,name,date,,n,i])=>({slug,name,date,n,i})),...current].filter(t=>t.n===3&&Date.parse(t.date)>now-61*86400000)
 const prices=new Map((data.prices||[]).filter(v=>now-v.seen<14*86400000).map(v=>[v.link,v]))
 async function scan(channel){
  const prev=states.get(channel)
@@ -57,6 +72,7 @@ async function scan(channel){
  record(channel,checked>0,checked<people.length,checked+' / '+people.length+' 位成员'+(checked<people.length?'，部分未读到':''),matches)
 }
 await Promise.all(['mercari','auction','fleamarket','suruga'].map(scan))
+writeFileSync(new URL('observations.tmp',file),JSON.stringify([...prices.values()]))
 data.prices=[...prices.values()].sort((a,b)=>b.seen-a.seen).slice(0,500)
 data.status=[...states.values()]
 if(!data.status.some(s=>s.checked>=now&&s.success>=now))throw Error('All sources failed, keeping previous snapshot')

@@ -1,3 +1,4 @@
+import {Releases} from './releases'
 import type {SupabaseClient} from '@supabase/supabase-js'
 import {digest} from '../gallery/archive'
 import './community.css'
@@ -19,7 +20,8 @@ export class Community{
  records:Publication[]=[]
  ready=false
  admin=false
- constructor(private db:SupabaseClient,private uid:string){}
+ releases:Releases
+ constructor(private db:SupabaseClient,private uid:string){this.releases=new Releases(db)}
  async init(){
   try{
    const pages:Publication[]=[]
@@ -32,7 +34,7 @@ export class Community{
    this.records=pages;this.ready=true
   }catch{return}
  }
- mount(box:HTMLDialogElement,choices:(key:string)=>{name:string,rows:Choice[]},title:(key:string)=>string,login:()=>void,open:(i:number)=>void){
+ mount(box:HTMLDialogElement,choices:(key:string)=>{name:string,rows:Choice[]},title:(key:string)=>string,login:()=>void,open:(i:number)=>void,newItems:(body:HTMLElement)=>void){
   const bucket=this.db.storage.from('mirine-community')
   const get=<E extends HTMLElement=HTMLElement>(s:string)=>box.querySelector<E>(s)!
   let preview='',version=0
@@ -49,7 +51,7 @@ export class Community{
    button(nav,'投稿',()=>offer())
    button(nav,'我的投稿',()=>history(false))
    button(nav,'贡献榜',credits)
-   if(this.admin){button(nav,'审核台',()=>history(true));button(nav,'审核历史',()=>history(true,true))}
+   if(this.admin){button(nav,'审核台',()=>history(true));button(nav,'审核历史',()=>history(true,true));button(nav,'新品审核',()=>newItems(panel('新品审核')))}
    return get('main')
   }
   function button(parent:HTMLElement,name:string,fn:()=>void){

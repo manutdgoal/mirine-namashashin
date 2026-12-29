@@ -1376,11 +1376,11 @@ document.addEventListener('error',e=>{
 
 function insertLive(data){
  if(!Array.isArray(data?.releases)||!Array.isArray(data?.status))return
- watchData=data
- for(const r of data.releases){
+ watchData=hub.releases.merge(data)
+ for(const r of watchData.releases){
   const m=memberFor(r.i)
   if(!Number.isSafeInteger(r.i)||r.i<1000000||!m||r.slug!==m.slug||catalog.some(x=>x.i===r.i)||!liveSource(r)||!/^20\d\d-\d\d-\d\d$/.test(r.date)||!r.name||/[<>"'&]/.test(r.name)||![1,2,3,4,5,6,8].includes(r.n))continue
-  const x={i:r.i,live:true,name:r.name,date:r.date,c:r.channel==='shop'?'官方商店':'官方公告',official:r.source,ref:r.source,n:r.n,filled:0,cover:'',img:'',added:true,prices:[],shots:Array.from({length:r.n},()=>({})),type:'已建档 · 待补图'}
+  const x={i:r.i,live:true,approved:!!r.approved,name:r.name,date:r.date,c:r.channel==='shop'?'官方商店':'官方公告',official:r.source,ref:r.source,n:r.n,filled:0,cover:'',img:'',added:true,prices:[],shots:Array.from({length:r.n},()=>({})),type:'已建档 · 待补图'}
   catalog.push(x)
   if(m===member)sets.push(x)
   x.shots.forEach((shot,j)=>originals.set(x.i+'-'+j,shot))
@@ -1391,16 +1391,16 @@ async function readReleases(){
  try{last=JSON.parse(localStorage.getItem(feedCache))}catch{}
  try{
   const data=await fetchFeed('./feed/latest.json')
-  insertLive(timestamp(last)>timestamp(data)?last:data)
+  return timestamp(last)>timestamp(data)?last:data
  }catch{
   watchOffline=true
-  insertLive(last||globalThis.offlineReleases)
+  return last||globalThis.offlineReleases
  }
 }
 function prepNew(x){
  x.labels=x.n===3?['ヨリ','チュウ','ヒキ']:Array.from({length:x.n},(_,j)=>'款式 '+(j+1))
  x.cat=x.c;x.check=x.filled<x.n;x.samples=0;x.rare=0
- x.route='按官方发行信息新增。正式录入前，标记保存在本机，暂不开放补图。'
+ x.route=x.approved?'已核对发行信息，开放单张补图。':'按官方发行信息新增。正式录入前，标记保存在本机，暂不开放补图。'
  x.reason='稀有度暂未评定。款式编号用于整理，详情以官方公告及实物为准。'
 }
 function otherBooks(){
@@ -1472,13 +1472,13 @@ function watchPanel(openBox,goSet,admin){
    const d=await fetchFeed(feedUrl)
    if(timestamp(d)<timestamp(watchData))return
    watchData.prices=d.prices||[]
-   watchData.pending=d.pending||[]
+   watchData.pending=(d.pending||[]).filter(r=>!hub.releases.reviewed(r))
    const old=new Set((watchData.previews||[]).map(v=>v.i+'|'+v.link))
    photoUpdate=photoUpdate||(d.previews||[]).some(v=>!old.has(v.i+'|'+v.link))
    watchData.status=d.status
    watchOffline=false
    try{localStorage.setItem(feedCache,JSON.stringify(d))}catch{}
-   hasUpdate=hasUpdate||d.releases.some(v=>memberFor(v.i)&&!catalog.some(x=>x.i===v.i))
+   hasUpdate=hasUpdate||d.releases.some(v=>!hub.releases.reviewed(v)&&memberFor(v.i)&&!catalog.some(x=>x.i===v.i))
    showStatus()
    if(hasUpdate||photoUpdate)for(const btn of document.querySelectorAll('.watchBtn')){
 
@@ -1919,7 +1919,7 @@ let synced=!who.logged,syncError=false,busy=false
 if(who.logged)state={fav:{...state.localFav},got:{...state.localGot},trades:state.trades||{}}
 const standalone=k=>!originals.get(k)?.pic
 function localOnly(){
- return {trades:state.trades,localFav:Object.fromEntries(Object.entries(state.fav).filter(([k])=>!catalog.find(x=>x.i===+k)?.filled)),localGot:Object.fromEntries(Object.entries(state.got).filter(([k])=>standalone(k)))}
+ return {trades:state.trades,localFav:Object.fromEntries(Object.entries(state.fav).filter(([k])=>!catalog.find(x=>x.i===+k)?.filled||!keys(byId.get(+k)).some(slot=>cloud.marks.favorites.has(cloud.byKey.get(slot))))),localGot:Object.fromEntries(Object.entries(state.got).filter(([k])=>standalone(k)||!cloud.marks.owned_photos.has(cloud.byKey.get(k))))}
 }
 async function change(x,slots,table,add,apply){
  if(busy||!synced)return
@@ -2046,7 +2046,7 @@ let st='';if(crop){let [a,b,w,h]=crop;st=`width:${10000/w}%;height:auto;left:${-
 return `<span class="ph">${icon("pic")}<span>${!url||broken.has(url)?T("待补图"):T("图片载入中")}</span></span>${!url||broken.has(url)?'':`<img loading="${lazy?'lazy':'eager'}" src="${asset(url)}" style="${st}" alt="${alt}" class="refimg">`}`}
 function fail(t){if(!t.isConnected)return;broken.add(t.src);t.previousElementSibling.lastElementChild.textContent=T("图片暂不可用");t.remove()}
 function tile(x){
-const own=view==='owned'&&ownedpic(x),num=count(x),tag=own?T("我的图片"):previewOptions(x).length?T("整套参考"):x.live&&!x.filled?T("新系列 · 待补图"):x.c==='签名线索'?T("签名待核"):!x.filled?(['系列样图','会场海报'].includes(x.type)?T(x.type)+(" "+T("· 待补")):T("参考封面 · 待补")):x.check?(T("有图")+" ")+x.filled+' / '+x.n:''
+const own=view==='owned'&&ownedpic(x),num=count(x),tag=own?T("我的图片"):previewOptions(x).length?T("整套参考"):x.live&&!x.filled?(x.approved?'已入库 · 待补图':T("新系列 · 待补图")):x.c==='签名线索'?T("签名待核"):!x.filled?(['系列样图','会场海报'].includes(x.type)?T(x.type)+(" "+T("· 待补")):T("参考封面 · 待补")):x.check?(T("有图")+" ")+x.filled+' / '+x.n:''
 return `<article class="card"><button class="open" data-open="${x.i}"><div class="cover" style="--back:${color[x.i%5]}">${(!own&&externalCard(x,true))||image(own||thumbnail(x),T(x.name),null,true)}<span class="tag">${x.n} ${T("张")}</span>${tag?'<span class="kind">'+tag+'</span>':''}</div><h3 class="name" title="${T(x.name)}">${T(x.short||x.name)}</h3><div class="meta">${x.date.replaceAll('-','.')} · ${T(x.c)}</div><div class="foot">${stars(x)}<strong class="${num==x.n?'yes':''}">${num==x.n?T("✓ コンプ"):num+' / '+x.n}</strong></div></button>${fav(x)}</article>`}
 function render(){
 if(atIndex)return
@@ -2089,7 +2089,7 @@ function show(i){
 if(!byId.has(i))return
 if(memberFor(i)!==member||atIndex){jumpToBook('?v=27&member='+memberFor(i).slug+'#set-'+i);return}
 
-if(!byId.get(i).live&&!loadedGroups.has('cloud-'+i)){
+if((!byId.get(i).live||byId.get(i).approved&&byId.get(i).filled)&&!loadedGroups.has('cloud-'+i)){
  const x=byId.get(i),slug=member.slug
  dlg.innerHTML=close()+'<div class="inside"><p role="status">'+T("图片载入中")+'</p></div>'
  if(!dlg.open)dlg.showModal()
@@ -2164,6 +2164,27 @@ if(!ds.length)return ("<p class=\"quiet explain\">"+T("暂无带成交日期的�
 let pts=ds.map((k,i)=>[ds.length==1?360:60+i*600/(ds.length-1),128-85*vals[i]/Math.max(...vals)])
 return `<svg viewBox="0 0 720 224" class="plot" role="img" aria-label="${T("按月成交中位价和样本笔数")}"><path d="M8 130H712 M8 190H712" stroke="#e9e6f0"/><polyline points="${pts.join(' ')}" stroke="#8354bc" fill="none" stroke-width="3"/>${pts.map(([x,y],i)=>`<g font-size="16" text-anchor="middle" fill="#48365f"><text x="${x}" y="${y-13}">${yen(vals[i])}</text><circle cx="${x}" cy="${y}" r="5" fill="#8354bc"/><rect x="${x-20}" width="40" y="${190-48*cts[i]/Math.max(...cts)}" height="${48*cts[i]/Math.max(...cts)}" rx="4" fill="#a1ded4"/><text x="${x}" y="185">${cts[i]}</text><text x="${x}" y="215">${ds[i].slice(2).replace('-','/')}</text></g>`).join('')}</svg><p class="quiet">${T("紫线为月成交中位价（日元），绿柱为样本笔数。仅列最近八个有记录的月份。")}</p>`}
 function iNote(x,p){return x.i===125&&!p?(" "+T("¥26,666 来自已售截图，未附原链接。¥24,500 来自另一件同构图商品。两笔仅供参考。")):''}
+let historyLoad
+function dailyHistory(i){
+ const details=el('priceDaily')
+ details.ontoggle=async()=>{
+  if(!details.open||details.querySelector('article'))return
+  const panel=document.createElement('article')
+  details.append(panel);panel.textContent='正在读取历史记录…'
+  try{
+   historyLoad??=fetch('./feed/history.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error();return r.json()})
+   const rows=(await historyLoad)[i]||[]
+   panel.textContent=rows.length?'按日本时间采集日汇总。相同商品每天只计一次，不代表当天售出。':'近 90 天暂无匹配的整套记录。'
+   const kinds={asking:'标价',closed:'已售或交易中',auction:'落札'}
+   for(const [day,channel,kind,n,low,middle,high] of rows){
+    const line=document.createElement('div'),title=document.createElement('strong'),info=document.createElement('span')
+    title.textContent=day+' · '+statusLabels[channel]+' · '+kinds[kind]
+    info.textContent=n+' 件　中位价 '+yen(middle)+'　范围 '+yen(low)+' – '+yen(high)
+    line.append(title,info);panel.append(line)
+   }
+  }catch{historyLoad=null;panel.textContent='读取失败，请关闭再展开重试。';details.addEventListener('toggle',()=>panel.remove(),{once:true})}
+ }
+}
 function recentOffers(x){
  const rows=(watchData.prices||[]).filter(v=>v.i===x.i&&v.slug===memberFor(x.i)?.slug&&Number.isSafeInteger(v.price)&&v.price>0&&v.seen>Date.now()-14*86400000&&/^https:\/\/(?:jp\.mercari\.com\/item\/m\d+|paypayfleamarket\.yahoo\.co\.jp\/item\/z\d+|auctions\.yahoo\.co\.jp\/jp\/auction\/\w+)$/.test(v.link))
  if(!rows.length)return ''
@@ -2182,8 +2203,9 @@ H('#pane',`<div class="range"><select aria-label="${T("市场")}" id="market">${
 <div class="stats"><div><small>${T("已收录成交")}</small><b>${vs.length?vs.length+(" "+T("笔")):T("暂无样本")}</b></div><div><small>${T("中位价")}</small><b>${vs.length?yen(med(vs)):'—'}</b></div><div><small>${T("价格范围")}</small><b>${vs.length?yen(Math.min(...vs))+' – '+yen(Math.max(...vs)):'—'}</b></div></div>
 <p class="quiet">${T("按平台和规格分别统计，仅含收录的已售样本与本机录入。没有确切日期的样本不进入曲线。")}${iNote(x,platform)}</p>
 <div class="records">${fixed.map(([v,u,title])=>u?link(u,yen(v)+(platform===1?' '+T('落札')+' '+title:(" "+T("已售")))+' ↗'):`<span>${yen(v)} ${T(title)}</span>`).join('　')}${a.map((t,j)=>`<div class="row"><span>${t.date}　${yen(t.v)} ${T("· 本机")}</span><button class="quiet" data-remove="${j}">${T("移除")}</button></div>`).join('')}</div>
-${recentOffers(x)}${marketOffers(x)}<div class="row" style="margin:8px 0 12px"><b>${demo?T("模拟数据 · 非真实行情"):T("成交走势")}</b><button class="slim" id="demo">${demo?T("返回实际记录"):T("演示曲线")}</button></div>${plot(demo?eg:[...a,...fixed.filter(r=>/^\d{4}-/.test(r[2])).map(([v,u,date])=>({v,date}))])}
+<details id="priceDaily"><summary>近 90 天 · 整套价格历史</summary></details>${recentOffers(x)}${marketOffers(x)}<div class="row" style="margin:8px 0 12px"><b>${demo?T("模拟数据 · 非真实行情"):T("成交走势")}</b><button class="slim" id="demo">${demo?T("返回实际记录"):T("演示曲线")}</button></div>${plot(demo?eg:[...a,...fixed.filter(r=>/^\d{4}-/.test(r[2])).map(([v,u,date])=>({v,date}))])}
 <form id="add" class="range"><label>${T("成交日")} <input id="day" type="date" min="${x.date}" max="${new Date().toLocaleDateString('sv-SE')}" required></label><label>${T("日元")} <input type="number" id="price" min="1" max="99999999" placeholder="${T("成交价")}" required></label><button class="primary">${T("录入成交")}</button></form>`)
+dailyHistory(x.i)
 el('market').onchange=()=>{platform=+field('market');if(platform===1&&x.auctions?.length)object='set';demo=false;trade()};el('unit').onchange=()=>{object=field('unit');demo=false;trade()};el('demo').onclick=()=>{demo=!demo;trade()}
 el('add').onsubmit=e=>{e.preventDefault();state.trades[key]=[...a,{date:field('day'),v:+field('price')}];save();demo=false;trade()}
 el('pane').querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{a.splice(+b.dataset.remove,1);save();trade()})
@@ -2332,12 +2354,12 @@ function credits(){return nativeHub?nativeHub.credits():retryHub()}
 function submissionChoices(target=''){
  const item=target?byId.get(Number(target.split('-')[0])):null
  const scope=item?[item]:sets
- const rows=scope.filter(x=>!x.live&&x.i<1000000).sort((a,b)=>b.date.localeCompare(a.date))
+ const rows=scope.filter(x=>!x.live||x.approved).sort((a,b)=>b.date.localeCompare(a.date))
  .flatMap(x=>keys(x).filter(k=>target?k===target:!originals.get(k)?.pic)
  .map(key=>({key,title:titleOf(key)+' · '+x.date,series:T(x.name),pose:T(x.labels[Number(key.split('-')[1])]),date:x.date,missing:!originals.get(key)?.pic})))
  return {name:(item?memberFor(item.i):member).name,rows}
 }
-const nativeHub=hub.ready?hub.mount(modal,submissionChoices,titleOf,profile,show):null
+const nativeHub=hub.ready?hub.mount(modal,submissionChoices,titleOf,profile,show,body=>hub.releases.draw(body,watchData,members,catalog.filter(x=>!x.live||x.approved))):null
 modal.addEventListener('close',()=>{delete modal.dataset.credits;modal.innerHTML=''
  if(/^#(offer|account|members)/.test(location.hash))history.replaceState(null,'',location.pathname+location.search)})
 document.addEventListener('click',e=>{
@@ -2356,7 +2378,7 @@ function refreshStats(){
   const total=list.reduce((n,x)=>n+x.n,0),got=list.reduce((n,x)=>n+count(x),0),filled=list.reduce((n,x)=>n+x.filled,0)
   el(id).innerHTML='<span>'+list.length+(" "+T("条记录")+"</span><span>"+T("单图")+" ")+filled+' / '+total+'</span>'+(got?("<span>"+T("拥有")+" ")+got+'</span>':'')
  }
- el('gapcount').textContent=sets.reduce((n,x)=>x.live||x.i>=1000000?n:n+x.shots.filter(s=>!s.pic).length,0)
+ el('gapcount').textContent=sets.reduce((n,x)=>x.live&&!x.approved?n:n+x.shots.filter(s=>!s.pic).length,0)
  el('sync').textContent=err?T("浏览器已限制存储"):syncError?'同步失败，请刷新':busy||!synced?'同步中…':who.logged?(albumLocale.jp?'クラウド同期 · 未掲載は端末保存':'云端同步 · 缺图位存本机'):T('本机保存')
  el('frontAccount').textContent=el('account').textContent=who.logged?(albumLocale.jp?'アカウント':albumLocale.tag==='zh-TW'?'我的帳號':'我的账号'):(albumLocale.jp?'ログイン':albumLocale.tag==='zh-TW'?'登入 / 註冊':'登录 / 注册')
  el('quickView').href='?view=compact&member='+member.slug
@@ -2381,5 +2403,5 @@ if(who.logged)cloud.read().then(()=>{
 }).catch(()=>{syncError=true;refreshStats()})
 }
 globalThis.offlineReleases=snapshot.offline
-Promise.allSettled([readReleases(),hub.init()]).then(initGallery)
+Promise.all([readReleases(),hub.init(),hub.releases.read()]).then(([feed])=>{insertLive(feed);initGallery()})
 }
