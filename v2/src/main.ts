@@ -9,7 +9,7 @@ document.querySelector("#app")!.innerHTML=`
 <main class="shell">
 <header class="topbar"><a class="brand" href="./"><span class="brand-mark">M</span>
 <span><strong>Mirine Archive</strong><small>PHOTO ARCHIVE</small></span></a>
-<nav><a href="../">旧版图鉴</a> <button id="login">登录 / 注册</button></nav></header>
+<nav><a href="./">经典版</a> <button id="login">登录 / 注册</button></nav></header>
 <dialog id="profile"><form method="dialog"><button aria-label="关闭账号">×</button></form>
 <section id="account">读取中…</section></dialog>
 <section class="shelf"><small>NOGIZAKA46　 /　GENERATION 06</small><h1>六期生写真图鉴</h1>
