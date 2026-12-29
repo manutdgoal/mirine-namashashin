@@ -1,0 +1,26 @@
+name: Mirine V2 health
+on:
+  schedule:
+    - cron: '43 */6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['v2/ops/health.py', 'v2/index.html', '.github/workflows/mirine-health.yml']
+permissions:
+  contents: read
+concurrency:
+  group: mirine-v2-health
+  cancel-in-progress: false
+jobs:
+  public-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: v2/ops
+          persist-credentials: false
+      - name: Check public availability and anonymous visibility
+        env:
+          VITE_SUPABASE_ANON_KEY: sb_publishable_Cu9xGzrBxGf98FYA35gzqw_FUnYZBU0
+        run: python3 v2/ops/health.py

@@ -1,3 +1,4 @@
+import {readStatic} from './resilient'
 import {shuffledRound,unpackThumbnails,searchIndex} from './catalogTools'
 import {ui} from "../lib/ui"
 export function start(hub,snapshot,cloud,profile,center){
@@ -1283,13 +1284,11 @@ const T=albumLocale.translate
 
 
 
-const loadedGroups=new Map(),waiting=new Map()
+const loadedGroups=new Map(),waiting=new Map(),complete=new Set()
+let paintPack=()=>{}
 window.mirineAssets=Object.create(null)
 async function readThumbnails({file,entries}){
- const res=await fetch('./archive/'+file,{cache:'force-cache'})
- if(!res.ok)throw Error('thumbnail file')
- const pack=await res.blob()
- return unpackThumbnails(pack,entries)
+ return readStatic('./archive/'+file,async response=>unpackThumbnails(await response.blob(),entries),true)
 }
 
 function touchGroup(name){
@@ -1298,12 +1297,14 @@ function touchGroup(name){
  loadedGroups.set(name,entries)
 }
 function needGroup(name){
- if(loadedGroups.has(name))return Promise.resolve()
+ if(complete.has(name))return Promise.resolve()
  if(waiting.has(name))return waiting.get(name)
  const target=members.find(m=>m.slug+'-list'===name)
- const task=Promise.all(target.thumbnails.map(readThumbnails)).then(groups=>{
-  const keys=[]
-  for(const [key,image] of groups.flat()){
+ const task=Promise.allSettled(target.thumbnails.map(async pack=>{
+  if(pack.entries.every(([key])=>key in window.mirineAssets))return
+  const images=await readThumbnails(pack)
+  const keys=loadedGroups.get(name)||[]
+  for(const [key,image] of images){
    if(key in window.mirineAssets)continue
    keys.push(key)
    Object.defineProperty(window.mirineAssets,key,{configurable:true,get(){
@@ -1323,7 +1324,12 @@ function needGroup(name){
     delete window.mirineAssets[key]
    }
    loadedGroups.delete(group)
+   complete.delete(group)
   }
+  if(!atIndex&&target===member)paintPack()
+ })).then(results=>{
+  if(results.some(r=>r.status==='rejected'))throw Error('thumbnail unavailable')
+  if(loadedGroups.has(name)&&target.thumbnails.every(p=>p.entries.every(([key])=>key in window.mirineAssets)))complete.add(name)
  }).finally(()=>waiting.delete(name))
  waiting.set(name,task)
  return task
@@ -2034,19 +2040,22 @@ function refreshArt(){
   $('.crownlink img').removeAttribute('src')
   return
  }
- $('.avatar div').style.backgroundImage='url('+asset(thumbnail(byId.get(offset+123)||sets[0]))+')'
+ const avatar=window.mirineAssets[thumbnail(byId.get(offset+123)||sets[0])]
+ $('.avatar div').style.backgroundImage=avatar?'url('+avatar+')':'none'
  const featureId=offset+(memberIndex===10?107:memberIndex===8?122:memberIndex===9?176:125)
  $('.crownlink').dataset.open=String(featureId)
  $('.crownlink small').textContent=memberIndex===10?T("配信中限定　/　H 组"):memberIndex===9?'成人式　/　2026':memberIndex===8?T("6期生　/　初期作品"):'39th　/　Same numbers'
  $('.crownlink strong').textContent=memberIndex===10?'Same numbers · MV衣装':memberIndex===9?'成人式2026 · 愛宕心響':memberIndex===8?'タイムリミット片想い · MV':memberIndex===7?T("会场抽选 · ライブ会場撮りおろし"):T("皇冠款 · ライブ会場撮りおろし")
- $('.crownlink img').src=asset(thumbnail(byId.get(featureId)||sets[0]))
+ const cover=window.mirineAssets[thumbnail(byId.get(featureId)||sets[0])]
+ if(cover)$('.crownlink img').src=cover
+ else $('.crownlink img').removeAttribute('src')
 }
 prepareBook()
 $('.avatar div').style.backgroundPosition='center 18%'
 const fav=x=>`<button class="fav ${state.fav[x.i]?'on':''}" data-like="${x.i}" aria-label="${state.fav[x.i]?T("取消收藏"):T("收藏")} ${T(x.name)}" aria-pressed="${!!state.fav[x.i]}">${icon('heart',18)}</button>`
 const stars=x=>x.live?("<span class=\"rare\">"+T("待评定")+"</span>"):`<span class="rare" aria-label="${T("获取稀有度 {0} 星",x.rare)}" title="${T("原始获取难度")} ${x.rare}/5">${'★'.repeat(x.rare)}<i>${'★'.repeat(5-x.rare)}</i></span>`
 function image(url,alt,crop,lazy=false){
- if(url?.startsWith('tn/')&&!window.mirineAssets[url])return '<span class="ph">'+icon('pic')+("<span>"+T("图片载入中")+"</span></span>")
+ if(url?.startsWith('tn/')&&!window.mirineAssets[url])return '<span class="ph" data-tn="'+safe(url)+'" data-alt="'+safe(alt)+'">'+icon('pic')+("<span>"+T("图片载入中")+"</span></span>")
 let st='';if(crop){let [a,b,w,h]=crop;st=`width:${10000/w}%;height:auto;left:${-100*a/w}%;top:50%;transform:translateY(-${b+h/2}%);bottom:auto;right:auto`}
 return `<span class="ph">${icon("pic")}<span>${!url||broken.has(url)?T("待补图"):T("图片载入中")}</span></span>${!url||broken.has(url)?'':`<img loading="${lazy?'lazy':'eager'}" src="${asset(url)}" style="${st}" alt="${alt}" class="refimg">`}`}
 function fail(t){if(!t.isConnected)return;broken.add(t.src);t.previousElementSibling.lastElementChild.textContent=T("图片暂不可用");t.remove()}
@@ -2401,24 +2410,34 @@ function enableBookNavigation(onChange){
   el('chan').value=c
   render()
   refreshLanguageUI()
-  if(!atIndex&&!loadedGroups.has(member.slug+'-list'))loadThumbnails(revision)
+  if(!atIndex&&!complete.has(member.slug+'-list'))loadThumbnails(revision)
  })
+ paintPack=()=>{
+  refreshArt()
+  for(const node of el('gallery').querySelectorAll('[data-tn]')){
+   const {tn,alt}=node.dataset
+   if(tn in window.mirineAssets)node.outerHTML=image(tn,safe(alt),null,true)
+  }
+ }
  function loadThumbnails(id){
+  el('packRetry')?.remove()
   const group=member.slug+'-list'
   const gallery=el('gallery')
   gallery.setAttribute('aria-busy','false')
-  if(loadedGroups.has(group))return touchGroup(group)
+  if(complete.has(group))return touchGroup(group)
   gallery.setAttribute('aria-busy','true')
   needGroup(group).then(()=>{
    if(id!==revision)return
-   refreshArt()
-   render()
+   paintPack()
    gallery.setAttribute('aria-busy','false')
   },()=>{
    if(id!==revision)return
    gallery.setAttribute('aria-busy','false')
-   gallery.innerHTML='<p class="loadnote">'+T("未能载入 {0}。请检查网络或上传的文件。",member.name+` ${ui("· 缩略图")}`)+(" <button class=\"slim\">"+T("重试")+"</button></p>")
-   gallery.querySelector('button').onclick=()=>loadThumbnails(id)
+   const retry=document.createElement('button')
+   retry.id='packRetry';retry.className='slim'
+   retry.textContent=member.name+' · '+ui('部分缩略图未加载，点此重试')
+   retry.onclick=()=>loadThumbnails(id)
+   gallery.before(retry)
   })
  }
  if(!atIndex)loadThumbnails(revision)
@@ -2428,6 +2447,7 @@ function enableBookNavigation(onChange){
   const book=resolveBook(url)
   const previousHash=currentURL.hash
   currentURL=url
+  el("packRetry")?.remove()
   const id=++revision
   for(const dialog of [pic,dlg,el('communityBox')])if(dialog.open)dialog.close()
   cur=null

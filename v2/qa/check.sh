@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 npm test
 npm run build
 python3 qa/assets.py
+python3 -B qa/archive_restore.py
 node qa/database.mjs
 node_modules/.bin/vite preview --host 127.0.0.1 --strictPort --port 4180 &
 server=$!
@@ -15,3 +16,4 @@ for attempt in {1..50};do
 done
 kill -0 "$server"
 python3 qa/browser.py
+python3 qa/network.py

@@ -1,3 +1,4 @@
+import {readStatic} from './resilient'
 import {ui} from "../lib/ui"
 import {Community} from "./community";
 import {installCenter} from "./center";
@@ -20,9 +21,12 @@ root.querySelector("button")!.onclick=()=>auth.close();
 const recovery=location.hash.includes("type=recovery")||location.hash.includes("error=");
 async function init(){
  if(!supabase)throw Error();
- const response=await fetch("./archive/catalog.bin");
- if(!response.ok||!response.body)throw Error();
- const catalog=await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
+ const catalog=await readStatic("./archive/catalog.bin",async response=>{
+  if(!response.body)throw Error()
+  const parsed=await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json()
+  if(!parsed?.members?.length||!parsed.series?.length)throw Error()
+  return parsed
+ })
  const {data}=await supabase.auth.getSession();
  const id=data.session?.user.id||"";
  app.outerHTML=markup;
@@ -40,5 +44,6 @@ async function init(){
 }
 void init().catch(()=>{
  document.documentElement.classList.remove("opening-book");
- document.body.innerHTML=`<p style="padding:3rem">${ui("图鉴加载失败，请刷新或")}<a href="?view=compact">${ui("打开简洁版")}</a>。</p>`;
+ document.body.innerHTML=`<p style="padding:3rem">${ui("图鉴加载失败，请刷新或")}<a href="?view=compact">${ui("打开简洁版")}</a>。<button type="button">${ui("重试")}</button></p>`;
+ document.body.querySelector("button")!.onclick=()=>location.reload();
 });

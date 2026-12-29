@@ -1,5 +1,6 @@
 // Translate interface strings only. Never pass user data through the dictionary.
 const words = {
+  "部分缩略图未加载，点此重试": ["部分縮圖未載入，點此重試","一部の画像を読み込めません。再試行"],
   "登录": ["登入", "ログイン"],
   "注册账号": ["註冊帳號", "新規登録"],
   "发送重置邮件": ["傳送重設郵件", "再設定メールを送信"],
