@@ -1,6 +1,6 @@
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {Collection,type Mark} from "../gallery/collection";
-import {digest} from "../gallery/archive";
+import {Pictures} from "./pictures";
 
 type Item={i:number,shots:{pic?:string}[],img?:string,cover?:string};
 type Asset={object_path:string,storage_bucket:string,sha256:string};
@@ -9,7 +9,7 @@ export class Cloud{
  marks:Collection;
  slots=new Map<string,Entry>();
  loaded=new Map<string,Promise<void>>();
- blobs=new Map<string,Promise<string>>();
+ private pictures=new Pictures();
  constructor(private db:SupabaseClient,readonly uid:string){
    this.marks=new Collection(db,uid);
  }
@@ -46,21 +46,15 @@ export class Cloud{
      if(asset&&key)this.slots.set(key,{id:p.id,asset});
    }
  }
- async detail(item:Item,member:string,assets:Record<string,string>){
-   await this.ensure(member);
-   await Promise.all(item.shots.map(async (shot,j)=>{
-     if(!shot.pic)return;
-     const data=this.slots.get(item.i+"-"+j);
-     if(!data)throw Error("unknown slot");
-     const a=data.asset,key=a.storage_bucket+"/"+a.object_path;
-     if(!this.blobs.has(key))this.blobs.set(key,(async()=>{
-       const file=await this.db.storage.from(a.storage_bucket).download(a.object_path);
-       if(!file.data||await digest(file.data)!==a.sha256)throw Error("asset unavailable");
-       return URL.createObjectURL(file.data);
-     })().catch(e=>{this.blobs.delete(key);throw e}));
-     const url=await this.blobs.get(key);
-     if(url&&!assets[shot.pic])assets[shot.pic]=url;
-   }));
+ async photo(item:Item,member:string,j:number,needed:()=>boolean){
+   await this.ensure(member)
+   const a=this.slots.get(item.i+"-"+j)?.asset
+   if(!a||!a.sha256)throw Error("unknown slot")
+   return this.pictures.request(a.sha256,async()=>{
+     const result=await this.db.storage.from(a.storage_bucket).download(a.object_path,{}, {signal:AbortSignal.timeout(20000)})
+     if(!result.data)throw Error("asset unavailable")
+     return result.data
+   },needed)
  }
  async change(member:string,keys:string[],table:Mark,add:boolean){
    await this.ensure(member);

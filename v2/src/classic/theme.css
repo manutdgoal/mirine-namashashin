@@ -976,3 +976,5 @@ body.memberpage:has(#rio[aria-current])  {--fan-a:#ffe7f4;--fan-b:#ffecd9} /* é•
 #frontAccount,#account{white-space:nowrap}
 #account{max-width:none}
 #classicMsg{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:1000;background:#45335b;color:white;border-radius:22px;padding:9px 18px}
+.slot .cover .phasePlaceholder{display:grid;place-items:center;position:absolute;inset:0;padding:8px;text-align:center;color:#706180;background:linear-gradient(130deg,#f9f6fc,#eee8f8,#f8f6fc);font-size:13px}
+.slot .cover .phasePlaceholder.retry{color:#62418d;text-decoration:underline;background:#f6f1fd}

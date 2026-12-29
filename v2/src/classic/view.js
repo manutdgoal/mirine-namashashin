@@ -2076,40 +2076,126 @@ const close=(d='detail')=>`<button class="close" data-close="${d}" aria-label="$
 const link=(url,t)=>url?`<a href="${url}" target="_blank" rel="noopener noreferrer">${t}</a>`:''
 for(const d of [dlg,pic])d.onclick=e=>{let r=d.getBoundingClientRect();if(e.target==d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))d.close()}
 function zoom(u,idx=-1){
- let seq=idx<0?[]:cur.shots.map((a,j)=>a.pic?j:-1).filter(j=>j>=0),step=seq.indexOf(idx)
+ if(idx>=0&&!activeImages.has(u)){
+  if(failed.has(idx))void loadShot(cur,idx)
+  return
+ }
+ let seq=idx<0?[]:cur.shots.map((a,j)=>activeImages.has(a.pic)?j:-1).filter(j=>j>=0),step=seq.indexOf(idx)
  const label=idx<0?T("参考图"):T(cur.labels[idx])
  pic.innerHTML=close('large')+(idx>=0&&cur.shots[idx].frame?framed(cur.shots[idx],label):'<img alt="'+label+'" src="'+asset(u)+'">')+(idx<0?'':`<div class="picnav"><button data-dir="-1" ${seq.length<2?'disabled':''}>${T("上一张")}</button><span>${label}　${step+1} / ${seq.length}</span><button data-dir="1" ${seq.length<2?'disabled':''}>${T("下一张")}</button></div>`)
+ pic.dataset.position=String(idx)
  function jump(delta){if(step<0||seq.length<2)return;let j=seq[(step+seq.length+delta)%seq.length];zoom(cur.shots[j].pic,j)}
  pic.querySelectorAll('[data-dir]').forEach(t=>t.onclick=()=>jump(+t.dataset.dir))
  pic.onkeydown=e=>{if(e.key=='ArrowRight')jump(1);if(e.key=='ArrowLeft')jump(-1)}
  if(!pic.open)pic.showModal()
 }
 let platform=0,object='set',demo=false
+let generation=0
+const activeImages=new Map(),failed=new Set()
+function clearDetail(){
+ generation++
+ for(const [path,url] of activeImages){
+  if(window.mirineAssets[path]===url)delete window.mirineAssets[path]
+  URL.revokeObjectURL(url)
+ }
+ activeImages.clear();failed.clear()
+}
+dlg.addEventListener('close',()=>{if(!dlg.open)clearDetail()})
+function previewKey(x){
+ if(activeImages.has(x.img))return x.img
+ const tn='tn/'+x.i+'.webp'
+ if(window.mirineAssets[tn])return tn
+ return x.shots.find(s=>activeImages.has(s.pic))?.pic||tn
+}
+function updatePreview(x){
+ const zoomBtn=el('zoom')
+ if(!zoomBtn||zoomBtn.querySelector('.externalSet'))return
+ const key=previewKey(x)
+ if(!window.mirineAssets[key])return
+ if(zoomBtn.dataset.source!==key){
+  zoomBtn.innerHTML=image(key,T(x.name))
+  zoomBtn.dataset.source=key
+ }
+ zoomBtn.disabled=false
+ zoomBtn.onclick=()=>zoom(key)
+}
+function pendingShot(j){
+ const retry=failed.has(j)
+ return '<span class="phasePlaceholder'+(retry?' retry':'')+'">'+(retry?T("图片暂不可用")+' · '+T("重试"):T("图片载入中"))+'</span>'
+}
+function refreshShot(x,j){
+ if(tab!=='album')return
+ const ref=x.shots[j],slot=el('pane')?.querySelector('[data-img="'+j+'"]')
+ if(!slot||images[x.i+'-'+j])return
+ slot.innerHTML=activeImages.has(ref.pic)?(ref.frame?framed(ref,T(x.labels[j])):image(ref.pic,T(x.labels[j]))):pendingShot(j)
+}
+async function loadShot(x,j){
+ const id=generation,ref=x.shots[j]
+ if(!ref?.pic||activeImages.has(ref.pic))return
+ const needed=()=>id===generation&&cur===x&&dlg.open
+ failed.delete(j);refreshShot(x,j)
+ try{
+  const file=await cloud.photo(x,memberFor(x.i).slug,j,needed)
+  if(!needed())return
+  if(!activeImages.has(ref.pic)){
+   const url=URL.createObjectURL(file)
+   activeImages.set(ref.pic,url);window.mirineAssets[ref.pic]=url
+  }
+  updatePreview(x)
+  if(pic.open&&+pic.dataset.position>=0){
+   const pos=+pic.dataset.position,shown=document.activeElement?.dataset.dir
+   zoom(x.shots[pos].pic,pos)
+   if(shown)pic.querySelector('[data-dir="'+shown+'"]')?.focus({preventScroll:true})
+  }
+ }catch{if(needed())failed.add(j)}
+ if(needed())refreshShot(x,j)
+}
+function fillDetail(x){
+ const id=generation
+ updatePreview(x)
+ needGroup(memberFor(x.i).slug+'-list').then(()=>{
+  if(id===generation&&cur===x&&dlg.open)updatePreview(x)
+ }).catch(()=>{})
+ x.shots.forEach((s,j)=>{if(s.pic)void loadShot(x,j)})
+}
+const network=navigator.connection
+const allowWarm=()=>!document.hidden&&!dlg.open&&!network?.saveData&&!/2g|3g/.test(network?.effectiveType||'')
+let hoverTimer,warmCount=0
+const warmed=new Set()
+function warmCard(e){
+ const card=e.target.closest?.('#gallery [data-open]')
+ if(!card||!allowWarm())return
+ const x=byId.get(+card.dataset.open)
+ if(!x||!x.filled)return
+ const slug=memberFor(x.i).slug
+ if(e.type==='pointerdown'){
+  void cloud.ensure(slug).catch(()=>{})
+  return
+ }
+ if(e.pointerType!=='mouse'||warmed.has(x.i)||warmCount>=6||card.contains(e.relatedTarget))return
+ clearTimeout(hoverTimer)
+ hoverTimer=setTimeout(()=>{
+  const needed=()=>allowWarm()&&card.isConnected&&card.matches(':hover')
+  if(!needed())return
+  const j=x.shots.findIndex(s=>s.pic)
+  if(j<0)return
+  warmed.add(x.i);warmCount++
+  void cloud.photo(x,slug,j,()=>needed()||(cur===x&&dlg.open)).catch(()=>{})
+ },320)
+}
+el('gallery').addEventListener('pointerover',warmCard)
+el('gallery').addEventListener('pointerdown',warmCard)
 function show(i){
 if(!byId.has(i))return
 if(memberFor(i)!==member||atIndex){jumpToBook('?v=27&member='+memberFor(i).slug+'#set-'+i);return}
 
-if((!byId.get(i).live||byId.get(i).approved&&byId.get(i).filled)&&!loadedGroups.has('cloud-'+i)){
- const x=byId.get(i),slug=member.slug
- dlg.innerHTML=close()+'<div class="inside"><p role="status">'+T("图片载入中")+'</p></div>'
- if(!dlg.open)dlg.showModal()
- const view=dlg.querySelector('p')
- Promise.all([cloud.detail(x,slug,window.mirineAssets),needGroup(slug+'-list')]).then(()=>{
-   if(x.img&&!window.mirineAssets[x.img]&&!x.img.startsWith("https:")){
-     const fallback=window.mirineAssets['tn/'+i+'.webp']||window.mirineAssets[x.shots.find(s=>s.pic)?.pic]
-     if(fallback)window.mirineAssets[x.img]=fallback
-   }
-   loadedGroups.add('cloud-'+i)
-   if(dlg.open&&view.isConnected)show(i)
- }).catch(()=>{if(view.isConnected)view.innerHTML=T("图片暂不可用")+' <button class="slim" data-open="'+i+'">'+T("重试")+'</button>'})
- return
-}
+clearDetail()
 cur=byId.get(i);let x=cur;tab='album';platform=!x.prices.length&&x.auctions?.length?1:0;object=x.prices.length||platform===1?'set':Object.keys(x.single||{})[0]||'set';demo=false
-dlg.innerHTML=`<div class="row dhead"><h2>${T(x.name)}</h2>${fav(x)}${close()}</div><div class="inside"><section class="summary"><div><button class="big" id="zoom">${externalCard(x,false)||image(x.img,T(x.name))}</button><div class="row note"><small>${T(x.type)}${x.img?(" "+T("· 点击放大")):''}</small>${i%1000==123?("<button id=\"other\" class=\"slim\">"+T("看 T 恤版")+"</button>"):''}</div></div><div><div class="tagline setInfo"><span>${x.date}</span><span>${T(x.c)}</span><span>${x.n}${T(x.n===1?"张":"张一套")}</span></div><h3>${T("获取方式")}</h3><p>${T(x.route)}</p><div class="links">${link(x.official,[126,127].includes(i)?T("官方活动页"):i===128||x.c==='签名线索'?T("关联发行页"):i%1000===125?T("官方抽选公告"):T("官方发行页"))}${x.official!=x.ref?link(x.ref,T("图片来源")):''}${x.bundle?link(x.bundle,T("骏河屋整套")):''}${x.related!=null?'<button class="slim" data-open="'+x.related+("\">"+T("查看关联版本")+"</button>"):''}${x.also&&x.also!=x.ref?link(x.also,T("补充资料")):''}</div><h3 class="tagline">${T("获取稀有度")}　${stars(x)}　${x.live?'':x.rare+' / 5'}</h3><p class="quiet">${T(x.reason)}${!x.filled&&['会场海报','系列样图'].includes(x.type)?(" "+T("封面为系列示意，尚缺该成员的单图。")):''}</p></div></section><section class="tab"><button id="album">${T("单图与コンプ")}</button><button id="trade">${T("成交与价格")}${x.samples?' · '+x.samples:''}</button></section><div id="pane"></div></div>`
-el('zoom').disabled=!x.img;el('zoom').onclick=()=>x.img&&zoom(x.img)
+dlg.innerHTML=`<div class="row dhead"><h2>${T(x.name)}</h2>${fav(x)}${close()}</div><div class="inside"><section class="summary"><div><button class="big" id="zoom">${externalCard(x,false)||image(previewKey(x),T(x.name))}</button><div class="row note"><small>${T(x.type)}${x.img?(" "+T("· 点击放大")):''}</small>${i%1000==123?("<button id=\"other\" class=\"slim\">"+T("看 T 恤版")+"</button>"):''}</div></div><div><div class="tagline setInfo"><span>${x.date}</span><span>${T(x.c)}</span><span>${x.n}${T(x.n===1?"张":"张一套")}</span></div><h3>${T("获取方式")}</h3><p>${T(x.route)}</p><div class="links">${link(x.official,[126,127].includes(i)?T("官方活动页"):i===128||x.c==='签名线索'?T("关联发行页"):i%1000===125?T("官方抽选公告"):T("官方发行页"))}${x.official!=x.ref?link(x.ref,T("图片来源")):''}${x.bundle?link(x.bundle,T("骏河屋整套")):''}${x.related!=null?'<button class="slim" data-open="'+x.related+("\">"+T("查看关联版本")+"</button>"):''}${x.also&&x.also!=x.ref?link(x.also,T("补充资料")):''}</div><h3 class="tagline">${T("获取稀有度")}　${stars(x)}　${x.live?'':x.rare+' / 5'}</h3><p class="quiet">${T(x.reason)}${!x.filled&&['会场海报','系列样图'].includes(x.type)?(" "+T("封面为系列示意，尚缺该成员的单图。")):''}</p></div></section><section class="tab"><button id="album">${T("单图与コンプ")}</button><button id="trade">${T("成交与价格")}${x.samples?' · '+x.samples:''}</button></section><div id="pane"></div></div>`
+el('zoom').disabled=true
 previewLinks(x,dlg)
-if(el('other'))el('other').onclick=()=>memberIndex?zoom(x.shots[3].pic,3):zoom('photos/tee.webp')
-el('album').onclick=album;el('trade').onclick=trade;album();if(!dlg.open)dlg.showModal();dlg.scrollTop=0
+if(el('other'))el('other').onclick=()=>zoom(x.shots[3].pic,3)
+el('album').onclick=album;el('trade').onclick=trade;album();if(!dlg.open)dlg.showModal();dlg.scrollTop=0;fillDetail(x)
 }
 function setPane(t){tab=t;for(let k of ['album','trade'])el(k).classList.toggle('active',k==t)}
 function album(){setPane('album')
@@ -2120,7 +2206,7 @@ const cards=x.labels.map((l,j)=>{
  const find=link('https://jp.mercari.com/search?keyword='+keyword,'メルカリ')+' '+link(ref.link||'https://www.suruga-ya.jp/search?category=&search_word='+keyword+'&ck=true&inStock=On',T("骏河屋"))
  return `<div class="slot ${got?'checked':''}">
  <button class="check" data-j="${j}" aria-pressed="${got}"><i>${got?icon('ok',18):''}</i>${T(l)}</button>
- <button aria-label="${u?T("查看"):T("存本机")}${T(l)}" class="cover" data-img="${j}">${u?(ref.frame&&!images[k]?framed(ref,T(l)):image(u,T(l))):icon('pic',26)+("<span>"+T("待补图")+"</span>")}${images[k]?("<span class=\"mytag\">"+T("本机")+"</span>"):''}</button>
+ <button aria-label="${u?T("查看"):T("存本机")}${T(l)}" class="cover" data-img="${j}">${u?(!images[k]&&!activeImages.has(u)?pendingShot(j):ref.frame&&!images[k]?framed(ref,T(l)):image(u,T(l))):icon('pic',26)+("<span>"+T("待补图")+"</span>")}${images[k]?("<span class=\"mytag\">"+T("本机")+"</span>"):''}</button>
  <div class="src">${ref.credit?("<span class=\"credit\">"+T("供图 ·")+" ")+safe(ref.credit)+'</span>':ref.pic?link(ref.url,T(ref.source))+(ref.link&&ref.link!==ref.url?' '+link(ref.link,T("编号")):''):find}${ref.note?'<small>'+T(ref.note)+'</small>':''}${images[k]&&ref.pic?'<button data-see="'+j+("\">"+T("看参考")+"</button>"):''}</div>
  <button class="offer ${ref.pic?'upgrade':''}" data-offer="${k}">${ref.pic?T("提交更高清版本"):T("投稿补图")}</button>${who.admin?'<button class="past" data-action="history:'+k+("\">"+T("版本记录")+"</button>"):''}<div class="slotfoot"><button data-add="${j}">${icon('up',15)}${images[k]?T("更换"):T("存本机")}</button>${images[k]?`<button data-del="${j}">${T("删除")}</button>`:''}</div></div>`
 }).join('')
@@ -2130,6 +2216,7 @@ H('#pane',`<div class="row albumtop"><b>${T("参考单图")} ${x.filled} / ${x.n
 el('bulk').onclick=()=>{change(x,kk,'owned_photos',n!==x.n,()=>kk.forEach(k=>state.got[k]=n!==x.n))}
 el('pane').onclick=e=>{let t=e.target.closest('button');if(!t)return;let {j,img,add,del,see}=t.dataset;if(see!=null)return zoom(x.shots[see].pic,+see);if(j!=null){const add=!state.got[kk[j]];change(x,[kk[j]],'owned_photos',add,()=>state.got[kk[j]]=add)}
 if(img!=null&&images[kk[img]])return zoom(images[kk[img]])
+if(img!=null&&failed.has(+img))return loadShot(x,+img)
 if(img!=null&&x.shots[img].pic)return zoom(x.shots[img].pic,+img)
 if(add!=null||img!=null){chosen=kk[add??img];el('file').value='';el('file').click()}
 if(del!=null){if(t.textContent!=T("确认删除")){t.textContent=T("确认删除");return}savePhoto(kk[del],null)}}
