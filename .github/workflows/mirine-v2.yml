@@ -1,0 +1,36 @@
+name: Mirine V2 feed
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['v2/sync/**', '.github/workflows/mirine-v2.yml']
+permissions:
+  contents: write
+concurrency:
+  group: mirine-v2-feed
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            v2/sync
+            v2/feed
+            v2/archive/catalog.bin
+          sparse-checkout-cone-mode: false
+      - run: node v2/sync/run.mjs
+      - run: node v2/sync/check.mjs
+      - name: Save verified V2 snapshot
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add v2/feed/latest.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Refresh V2 release and market snapshot"
+          git pull --rebase origin main
+          git push origin HEAD:main
