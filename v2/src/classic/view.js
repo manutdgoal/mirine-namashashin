@@ -460,7 +460,7 @@ const albumLocale=(()=>{
 ["已检查",["上次檢查","最終確認"]],
 ["检查未完成 ·",["檢查未完成 ·","確認未完了 ·"]],
 ["尚无记录",["尚無紀錄","記録なし"]],
-["暂时连接不到共创站，保留上次读取的目录。",["暫時連接不到共創站，保留上次讀取的目錄。","投稿サイトに接続できないため、前回読み込んだ図鑑を表示しています。"]],
+["更新源暂时不可用，正在显示已保存的目录。",["暫時連接不到共創站，保留上次讀取的目錄。","投稿サイトに接続できないため、前回読み込んだ図鑑を表示しています。"]],
 ["核对新品与市场线索",["核對新品與市場線索","新商品・出品情報を確認"]],
 ["近期新增",["近期新增","最近の追加"]],
 ["暂无新增系列",["暫無新增系列","新着シリーズはありません"]],
@@ -1275,7 +1275,7 @@ const albumLocale=(()=>{
 const T=albumLocale.translate
 
 
-window.mirineOrigin="https://mirine-photo-note.drawnmallard256.chatgpt.site";
+
 const loadedGroups=new Set(),waiting=new Map()
 window.mirineAssets=Object.create(null)
 async function readThumbnails({file,entries}){
@@ -1387,25 +1387,20 @@ function insertLive(data){
  }
 }
 async function readReleases(){
- const cache='gen6.additions.v2'
+ let last
+ try{last=JSON.parse(localStorage.getItem(feedCache))}catch{}
  try{
-  const res=await fetch(apiRoot+'/api/releases',{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(mirror?2800:9000)})
-  if(!res.ok)throw Error()
-  const data=await res.json()
-  insertLive(data)
-  try{localStorage.setItem(cache,JSON.stringify(data))}catch{}
+  const data=await fetchFeed('./feed/latest.json')
+  insertLive(timestamp(last)>timestamp(data)?last:data)
  }catch{
   watchOffline=true
-  let recent
-  try{recent=JSON.parse(localStorage.getItem(cache))}catch{}
-  const saved=globalThis.offlineReleases
-  insertLive(saved && (!recent?.releases || recent.releases.length<saved.releases.length) ? saved : recent)
+  insertLive(last||globalThis.offlineReleases)
  }
 }
 function prepNew(x){
  x.labels=x.n===3?['ヨリ','チュウ','ヒキ']:Array.from({length:x.n},(_,j)=>'款式 '+(j+1))
  x.cat=x.c;x.check=x.filled<x.n;x.samples=0;x.rare=0
- x.route='按官方发行信息新增，可先标记收藏，再按位置投稿实拍。'
+ x.route='按官方发行信息新增。正式录入前，标记保存在本机，暂不开放补图。'
  x.reason='稀有度暂未评定。款式编号用于整理，详情以官方公告及实物为准。'
 }
 function otherBooks(){
@@ -1451,9 +1446,21 @@ function watchPanel(openBox,goSet,admin){
     const tip=v?((v.failures?(T("检查未完成 ·")+" "):'')+albumLocale.status(v.status)):T("尚无记录")
     return '<div><strong>'+T(label)+'</strong><span>'+safe(dates(v?.success))+'</span><small>'+safe(tip)+(info?'<br>'+safe(info):'')+(v?.failures?'<br>'+T('上次尝试')+' '+safe(dates(v.checked)):'')+'</small></div>'
   }).join('')
-  openBox(T("发行动态"),'<div class="livePanel">'+(watchOffline?("<p>"+T("暂时连接不到共创站，保留上次读取的目录。")+"</p>"):'')+(admin?("<button id=\"goAudit\" class=\"primary\">"+T("核对新品与市场线索")+"</button>"):'')+("<h3>"+T("近期新增")+"</h3><div class=\"liveRows\">")+(buttons||("<p>"+T("暂无新增系列")+"</p>"))+("</div><h3>"+T("来源与最近成功时间")+"</h3><p>"+T("北京时间。未确认的阵容和商品线索由站长核对。")+"</p><div class=\"feedStatus\">")+list+("</div><p>"+T("基础目录截至 2026.12.27。新图须经站长审核后公开。")+"</p></div>"))
+  openBox(T("发行动态"),'<div class="livePanel">'+(watchOffline?("<p>"+T("更新源暂时不可用，正在显示已保存的目录。")+"</p>"):'')+(admin?("<button id=\"goAudit\" class=\"primary\">"+T("核对新品与市场线索")+"</button>"):'')+("<h3>"+T("近期新增")+"</h3><div class=\"liveRows\">")+(buttons||("<p>"+T("暂无新增系列")+"</p>"))+("</div><h3>"+T("来源与最近成功时间")+"</h3><p>"+T("北京时间。未确认的阵容和商品线索由站长核对。")+"</p><div class=\"feedStatus\">")+list+("</div><p>"+T("基础目录截至 2026.12.27。新图须经站长审核后公开。")+"</p></div>"))
   const dialog=document.getElementById('communityBox')
-  const n=catalog.filter(x=>(atIndex||memberFor(x.i)===member)&&previewOptions(x).length).length
+  const pending=(watchData.pending||[]).filter(r=>atIndex||r.targets?.includes(member.slug))
+ if(pending.length){
+  const box=document.createElement('details'),head=document.createElement('summary')
+  head.textContent='待核对的官方线索 · '+pending.length+' 条'
+  box.append(head)
+  for(const item of pending.filter(liveSource).slice(0,25)){
+   const row=document.createElement('p'),a=document.createElement('a')
+   a.textContent=item.date+' · '+item.name+' ↗';a.href=item.source;a.target='_blank';a.rel='noopener noreferrer'
+   row.append(a);box.append(row)
+  }
+  dialog.querySelector('.livePanel')?.append(box)
+ }
+ const n=catalog.filter(x=>(atIndex||memberFor(x.i)===member)&&previewOptions(x).length).length
   if(n){const note=document.createElement('p');note.className='photoSummary';note.textContent=T('整套参考 {0} 套，独立单图仍需核对。',n);dialog.querySelector('.livePanel')?.prepend(note)}
   dialog.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{dialog.close();goSet(+b.dataset.jump)})
   const edit=document.getElementById('goAudit')
@@ -1462,15 +1469,15 @@ function watchPanel(openBox,goSet,admin){
  async function ping(){
   if(document.hidden)return
   try{
-   const r=await fetch(apiRoot+'/api/releases',{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(7000)})
-   if(!r.ok)return
-   const d=await r.json()
-   if(!Array.isArray(d.releases)||!Array.isArray(d.status))return
+   const d=await fetchFeed(feedUrl)
+   if(timestamp(d)<timestamp(watchData))return
+   watchData.prices=d.prices||[]
+   watchData.pending=d.pending||[]
    const old=new Set((watchData.previews||[]).map(v=>v.i+'|'+v.link))
    photoUpdate=photoUpdate||(d.previews||[]).some(v=>!old.has(v.i+'|'+v.link))
    watchData.status=d.status
    watchOffline=false
-   try{localStorage.setItem('gen6.additions.v2',JSON.stringify(d))}catch{}
+   try{localStorage.setItem(feedCache,JSON.stringify(d))}catch{}
    hasUpdate=hasUpdate||d.releases.some(v=>memberFor(v.i)&&!catalog.some(x=>x.i===v.i))
    showStatus()
    if(hasUpdate||photoUpdate)for(const btn of document.querySelectorAll('.watchBtn')){
@@ -1482,6 +1489,7 @@ function watchPanel(openBox,goSet,admin){
  let last=Date.now()
  const poll=()=>{if(!document.hidden&&Date.now()-last>=14*60000){last=Date.now();ping()}}
  document.addEventListener('visibilitychange',poll)
+ void ping()
  setInterval(poll,15*60000)
 }
 
@@ -1882,8 +1890,16 @@ function selectBook(book){
  document.documentElement.classList.remove('opening-book')
 }
 selectBook(resolveBook(new URL(location.href)))
-const apiRoot=window.mirineOrigin||''
-const mirror=!!apiRoot
+const feedUrl='https://raw.githubusercontent.com/manutdgoal/mirine-namashashin/main/v2/feed/latest.json'
+const feedCache='mirine.v2.feed.1'
+const timestamp=d=>Math.max(0,...(d?.status||[]).map(r=>Number(r.checked)||0))
+async function fetchFeed(url){
+ const r=await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(6000)})
+ if(!r.ok)throw Error('feed unavailable')
+ const d=await r.json()
+ if(!Array.isArray(d?.releases)||!Array.isArray(d.status))throw Error('feed invalid')
+ return d
+}
 const safe=value=>String(value??'').replace(/[<>&"']/g,a=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[a]))
 
 const who={logged:!!cloud.uid,account:cloud.uid}
@@ -2148,6 +2164,12 @@ if(!ds.length)return ("<p class=\"quiet explain\">"+T("暂无带成交日期的�
 let pts=ds.map((k,i)=>[ds.length==1?360:60+i*600/(ds.length-1),128-85*vals[i]/Math.max(...vals)])
 return `<svg viewBox="0 0 720 224" class="plot" role="img" aria-label="${T("按月成交中位价和样本笔数")}"><path d="M8 130H712 M8 190H712" stroke="#e9e6f0"/><polyline points="${pts.join(' ')}" stroke="#8354bc" fill="none" stroke-width="3"/>${pts.map(([x,y],i)=>`<g font-size="16" text-anchor="middle" fill="#48365f"><text x="${x}" y="${y-13}">${yen(vals[i])}</text><circle cx="${x}" cy="${y}" r="5" fill="#8354bc"/><rect x="${x-20}" width="40" y="${190-48*cts[i]/Math.max(...cts)}" height="${48*cts[i]/Math.max(...cts)}" rx="4" fill="#a1ded4"/><text x="${x}" y="185">${cts[i]}</text><text x="${x}" y="215">${ds[i].slice(2).replace('-','/')}</text></g>`).join('')}</svg><p class="quiet">${T("紫线为月成交中位价（日元），绿柱为样本笔数。仅列最近八个有记录的月份。")}</p>`}
 function iNote(x,p){return x.i===125&&!p?(" "+T("¥26,666 来自已售截图，未附原链接。¥24,500 来自另一件同构图商品。两笔仅供参考。")):''}
+function recentOffers(x){
+ const rows=(watchData.prices||[]).filter(v=>v.i===x.i&&v.slug===memberFor(x.i)?.slug&&Number.isSafeInteger(v.price)&&v.price>0&&v.seen>Date.now()-14*86400000&&/^https:\/\/(?:jp\.mercari\.com\/item\/m\d+|paypayfleamarket\.yahoo\.co\.jp\/item\/z\d+|auctions\.yahoo\.co\.jp\/jp\/auction\/\w+)$/.test(v.link))
+ if(!rows.length)return ''
+ const items=rows.slice(0,12).map(v=>link(v.link,safe(statusLabels[v.channel])+' · '+yen(v.price)+' '+(v.sold?(v.channel==='auction'?'落札':'已售或交易中'):'标价')+' · '+new Date(v.seen).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai'})+' ↗'))
+ return '<div class="offerList"><b>近期整套行情</b><span>日期为采集日。自动匹配，仅供参考，不计入成交统计。</span><div>'+items.join('')+'</div></div>'
+}
 function marketOffers(x){
  if(!x.offers?.length)return ''
  return ("<div class=\"offerList\"><b>"+T("平台标价")+"</b><span>"+T("查询时的商品价格，库存可能变化，不计入成交统计。")+"</span><div>")+x.offers.map(([p,u,v,linkTo,tag])=>link(linkTo,sites[p]+' · '+(u==='set'?(x.n===1?T("单张"):x.n+(" "+T("张整套"))):T(x.labels[+u]))+'　'+yen(v)+' '+T(tag)+' ↗')).join('')+'</div></div>'
@@ -2160,7 +2182,7 @@ H('#pane',`<div class="range"><select aria-label="${T("市场")}" id="market">${
 <div class="stats"><div><small>${T("已收录成交")}</small><b>${vs.length?vs.length+(" "+T("笔")):T("暂无样本")}</b></div><div><small>${T("中位价")}</small><b>${vs.length?yen(med(vs)):'—'}</b></div><div><small>${T("价格范围")}</small><b>${vs.length?yen(Math.min(...vs))+' – '+yen(Math.max(...vs)):'—'}</b></div></div>
 <p class="quiet">${T("按平台和规格分别统计，仅含收录的已售样本与本机录入。没有确切日期的样本不进入曲线。")}${iNote(x,platform)}</p>
 <div class="records">${fixed.map(([v,u,title])=>u?link(u,yen(v)+(platform===1?' '+T('落札')+' '+title:(" "+T("已售")))+' ↗'):`<span>${yen(v)} ${T(title)}</span>`).join('　')}${a.map((t,j)=>`<div class="row"><span>${t.date}　${yen(t.v)} ${T("· 本机")}</span><button class="quiet" data-remove="${j}">${T("移除")}</button></div>`).join('')}</div>
-${marketOffers(x)}<div class="row" style="margin:8px 0 12px"><b>${demo?T("模拟数据 · 非真实行情"):T("成交走势")}</b><button class="slim" id="demo">${demo?T("返回实际记录"):T("演示曲线")}</button></div>${plot(demo?eg:[...a,...fixed.filter(r=>/^\d{4}-/.test(r[2])).map(([v,u,date])=>({v,date}))])}
+${recentOffers(x)}${marketOffers(x)}<div class="row" style="margin:8px 0 12px"><b>${demo?T("模拟数据 · 非真实行情"):T("成交走势")}</b><button class="slim" id="demo">${demo?T("返回实际记录"):T("演示曲线")}</button></div>${plot(demo?eg:[...a,...fixed.filter(r=>/^\d{4}-/.test(r[2])).map(([v,u,date])=>({v,date}))])}
 <form id="add" class="range"><label>${T("成交日")} <input id="day" type="date" min="${x.date}" max="${new Date().toLocaleDateString('sv-SE')}" required></label><label>${T("日元")} <input type="number" id="price" min="1" max="99999999" placeholder="${T("成交价")}" required></label><button class="primary">${T("录入成交")}</button></form>`)
 el('market').onchange=()=>{platform=+field('market');if(platform===1&&x.auctions?.length)object='set';demo=false;trade()};el('unit').onchange=()=>{object=field('unit');demo=false;trade()};el('demo').onclick=()=>{demo=!demo;trade()}
 el('add').onsubmit=e=>{e.preventDefault();state.trades[key]=[...a,{date:field('day'),v:+field('price')}];save();demo=false;trade()}
