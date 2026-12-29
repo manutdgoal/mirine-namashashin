@@ -12,8 +12,23 @@
 .hub p{margin:6px 0}.hub [role=status]{color:#874354}.hub button:disabled{opacity:.5}
 .hub label[hidden]{display:none}
 .hub .scope{font-weight:600;color:#694293}
-.hub .targets{max-height:min(29dvh,260px);overflow:auto;overscroll-behavior:contain;border:1px solid #e4dbef;border-radius:12px}
-.hub .targets label{margin:0;padding:11px 12px;display:flex;align-items:center;gap:9px;border-bottom:1px solid #eee9f5;cursor:pointer;font-size:14px}
-.hub .targets label:last-child{border:0}
-.hub .targets label:has(:checked),.hub .targets label:hover{background:#f3edfd;color:#603791}
-.hub .targets input{accent-color:#714ba3;flex:none}
+#communityBox .hub form{grid-template-columns:minmax(0,1fr);gap:12px}
+#communityBox .hub form>label,.hub .scope{margin:0}
+.hub .targets{max-height:min(34dvh,320px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;border:1px solid #e4dbef;border-radius:14px}
+#communityBox .hub .targets label{margin:0;padding:10px 12px;display:grid;grid-template-columns:16px minmax(0,1fr) fit-content(33%);align-items:center;gap:10px;border-bottom:1px solid #eee9f5;cursor:pointer;line-height:1.4}
+#communityBox .hub .targets label:last-child{border:0}
+#communityBox .hub .targets input[type=radio]{width:16px;min-width:16px;height:16px;min-height:0;padding:0;margin:0;accent-color:#714ba3;cursor:pointer}
+.hub .targets strong,.hub .targets time{display:block;white-space:normal;overflow-wrap:anywhere}
+.hub .targets time{margin-top:3px;font-size:12px;color:#756987;font-variant-numeric:tabular-nums}
+.hub .poseTag{font-size:12px;font-weight:600;padding:4px 9px;border-radius:10px;background:#f1edf8;color:#64458c;text-align:center}
+.hub .targets label:hover{background:#faf8fd}
+.hub .targets label:has(:checked){background:#f2ecfc;box-shadow:inset 3px 0 #794ab2;color:#563081}
+.hub .targets label:has(:checked) .poseTag{background:#72469f;color:white}
+.hub .targets label:focus-within{outline:2px solid #946ac2;outline-offset:-2px}
+@media(max-width:420px){#communityBox .hub .targets label{padding:9px 8px;gap:8px}.hub .poseTag{padding:4px 6px}}
+#communityBox .hub nav{height:auto;min-height:0;position:static;justify-content:flex-start;max-width:100%;padding:0;margin:0 0 14px;gap:6px}
+#communityBox .hub nav button{height:auto;line-height:1.4;margin:0;padding:8px 10px;font-size:14px}
+#communityBox .hub header{height:auto;position:static;min-height:0;padding:0 0 10px}
+#communityBox .hub header button{width:34px;height:34px;padding:0;line-height:1;border-radius:50%}
+#communityBox .hub input[type=file]::file-selector-button{border:none;padding:7px 10px;border-radius:8px;background:#f0eafa;color:#62438d;margin-right:10px;cursor:pointer}
+@media(max-width:450px){#communityBox .hub nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#communityBox .hub nav button{font-size:13px;padding:8px 2px}}

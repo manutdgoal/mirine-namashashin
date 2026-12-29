@@ -2312,7 +2312,7 @@ function submissionChoices(target=''){
  const scope=item?[item]:sets
  const rows=scope.filter(x=>!x.live&&x.i<1000000).sort((a,b)=>b.date.localeCompare(a.date))
  .flatMap(x=>keys(x).filter(k=>target?k===target:!originals.get(k)?.pic)
- .map(key=>({key,title:titleOf(key)+' · '+x.date,missing:!originals.get(key)?.pic})))
+ .map(key=>({key,title:titleOf(key)+' · '+x.date,series:T(x.name),pose:T(x.labels[Number(key.split('-')[1])]),date:x.date,missing:!originals.get(key)?.pic})))
  return {name:(item?memberFor(item.i):member).name,rows}
 }
 const nativeHub=hub.ready?hub.mount(modal,submissionChoices,titleOf,profile,show):null

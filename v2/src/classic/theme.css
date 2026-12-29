@@ -75,7 +75,7 @@ dialog{border:none;border-radius:21px;padding:0;color:inherit;width:min(920px,96
 #communityBox .quiet{font-size:13px;margin:6px 0 12px}
 #communityBox .coactions{flex-wrap:wrap;margin-top:14px;gap:9px}
 #communityBox form{display:grid;gap:12px}
-#communityBox input:not([type=checkbox]),#communityBox textarea,#communityBox select{display:block;width:100%;background:white;border:1px solid #dfd7ec;border-radius:10px;padding:10px;margin-top:5px;font:inherit;min-width:0}
+#communityBox input:not([type=checkbox],[type=radio]),#communityBox textarea,#communityBox select{display:block;width:100%;background:white;border:1px solid #dfd7ec;border-radius:10px;padding:10px;margin-top:5px;font:inherit;min-width:0}
 #communityBox label{font-size:14px}
 #communityBox input[type=checkbox]{accent-color:#7548ab;width:16px;height:16px;vertical-align:middle}
 #communityBox .memo{padding:12px 14px;background:#f6f2fc;color:#594574;border-radius:10px;font-size:14px;white-space:pre-wrap}

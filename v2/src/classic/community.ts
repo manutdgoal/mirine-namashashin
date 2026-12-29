@@ -2,7 +2,7 @@ import type {SupabaseClient} from '@supabase/supabase-js'
 import {digest} from '../gallery/archive'
 import './community.css'
 type Publication={slot:string,credit:string,author:string}
-type Choice={key:string,title:string,missing:boolean}
+type Choice={key:string,title:string,series:string,pose:string,date:string,missing:boolean}
 type Ticket={id:string,asset_path:string,payload:{key:string,credit:string,description:string},status:string,reviewer_note:string,created_at:string}
 const states:Record<string,string>={pending:'待审核',approved:'已通过',rejected:'已驳回',needs_changes:'请修改'}
 async function encode(file:Blob){
@@ -83,7 +83,11 @@ export class Community{
      const label=document.createElement('label'),radio=document.createElement('input')
      radio.type='radio';radio.name='target';radio.required=true;radio.value=c.key
      radio.checked=key===c.key||selected===c.key
-     label.append(radio,document.createTextNode(key?c.title:c.title.replace(name+' · ','')))
+     const info=document.createElement('span'),series=document.createElement('strong'),date=document.createElement('time'),pose=document.createElement('span')
+     series.textContent=c.series
+     date.dateTime=c.date;date.textContent=(key?name+' · ':'')+c.date.replaceAll('-','.')
+     pose.className='poseTag';pose.textContent=c.pose
+     info.append(series,date);label.append(radio,info,pose)
      return label
     }))
     targets.scrollTop=0
