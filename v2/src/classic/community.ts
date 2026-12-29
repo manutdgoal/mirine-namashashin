@@ -24,7 +24,7 @@ export class Community{
   try{
    const pages:Publication[]=[]
    for(let i=0;;i+=500){
-    const {data,error}=await this.db.rpc('mirine_publications').range(i,i+499).abortSignal(AbortSignal.timeout(4500))
+    const {data,error}=await this.db.rpc('mirine_publications').range(i,i+499).abortSignal(AbortSignal.timeout(9000))
     if(error||!data)return
     pages.push(...data)
     if(data.length<500)break

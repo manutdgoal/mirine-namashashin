@@ -1885,9 +1885,8 @@ selectBook(resolveBook(new URL(location.href)))
 const apiRoot=window.mirineOrigin||''
 const mirror=!!apiRoot
 const safe=value=>String(value??'').replace(/[<>&"']/g,a=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[a]))
-const imagePath=id=>apiRoot+'/api/photo/'+id
 
-const who={logged:!!cloud.uid,account:cloud.uid},publicShots=[]
+const who={logged:!!cloud.uid,account:cloud.uid}
 const originals=new Map(catalog.flatMap(x=>x.shots.map((shot,j)=>[x.i+'-'+j,shot])))
 document.addEventListener('load',e=>{if(e.target.matches?.('img.refimg'))e.target.classList.add('done')},true)
 document.addEventListener('error',e=>{if(e.target.matches?.('img.refimg')&&typeof fail==='function')fail(e.target)},true)
@@ -2295,32 +2294,19 @@ function enableBookNavigation(onChange){
 window.addEventListener('hashchange',routeHash)
 routeHash()
 ;
-// Keep the legacy entry available until migration 0005 is applied.
 const modal=el('communityBox')
-const memberUrl=()=>albumLocale.url(apiRoot+'/?v=27&member='+member.slug,true)
-const siteLink=(hash,label)=>'<a class="primary" target="_blank" rel="noopener noreferrer" href="'+safe(memberUrl())+'#'+hash+'">'+label+' ↗</a>'
-const note=t=>'<p class="quiet">'+t+'</p>'
-let cloudState='ready'
 function popup(title,body){
  modal.innerHTML='<div class="row dhead"><h2>'+title+'</h2>'+close('communityBox')+'</div><div class="inside">'+body+'</div>'
  if(!modal.open)modal.showModal()
  modal.scrollTop=0
 }
-function pick(k=''){
- if(nativeHub)return nativeHub.offer(k)
- if(k&&!originals.has(k))return
- const item=k?originals.get(k):null
- const label=item?.pic?T("提交更高清版本"):T("投稿补图")
- popup(label,(item?note(safe(titleOf(k))):'')+note(T("在共创站登录并提交照片。站长审核通过后，照片与署名才会公开。"))+siteLink('offer'+(k?'-'+k:''),T("前往共创站投稿")))
+function retryHub(){
+ popup('共创中心','<p>未能读取共创数据，部分补图可能暂未显示。</p><button class="primary" id="retryHub">刷新重试</button>')
+ el('retryHub').onclick=()=>location.reload()
 }
+function pick(k=''){return nativeHub?nativeHub.offer(k):retryHub()}
 const titleOf=k=>{const [i,j]=k.split('-').map(Number),x=byId.get(i);return x?(memberFor(i).name+' · '+T(x.name)+' · '+T(x.labels[j])):k}
-function credits(){
- if(nativeHub)return nativeHub.credits()
- let details=publicShots.map(r=>'<div class="coitem"><button data-enlarge="'+r.id+'"><img loading="lazy" src="'+imagePath(r.id)+("\" alt=\""+T("查看供图")+"\"></button><div><b>")+safe(r.credit)+'</b><br>'+safe(titleOf(r.slot))+'<div class="coactions"><button class="slim" data-viewset="'+r.slot.split('-')[0]+("\">"+T("查看套装")+"</button></div></div></div>")).join('')
- if(!details)details=note(({pending:T("正在读取公开投稿…"),offline:T("暂时无法读取公开投稿。内置图鉴和本机收藏仍可使用。"),ready:T("还没有公开投稿。")})[cloudState])
- popup(T("图鉴共创者"),note(T("感谢每位补图和提供高清版本的同好。"))+details+siteLink('members',T("在共创站查看")))
- modal.dataset.credits='1'
-}
+function credits(){return nativeHub?nativeHub.credits():retryHub()}
 const nativeHub=hub.ready?hub.mount(modal,()=>catalog.filter(x=>!x.live&&x.i<1000000).flatMap(x=>keys(x).map(key=>({key,title:titleOf(key)+' · '+x.date,missing:!originals.get(key)?.pic}))),titleOf,profile,show):null
 modal.addEventListener('close',()=>{delete modal.dataset.credits;modal.innerHTML=''
  if(/^#(offer|account|members)/.test(location.hash))history.replaceState(null,'',location.pathname+location.search)})
@@ -2328,7 +2314,6 @@ document.addEventListener('click',e=>{
  const t=e.target.closest('button');if(!t)return
  const d=t.dataset
  if(d.offer)pick(d.offer)
- if(d.enlarge)zoom(imagePath(d.enlarge))
  if(d.viewset){modal.close();show(Number(d.viewset))}
 })
 el('frontAccount').onclick=el('account').onclick=profile
@@ -2353,11 +2338,10 @@ if(route==='account')profile()
 else if(route==='members')credits()
 else if(route==='offer'||route.startsWith('offer-'))pick(route.slice(6))
 else if(route==='review'&&nativeHub)nativeHub.review()
-else if(route==='review')popup(T("审核台"),note(T("请使用站长账号在共创站审核投稿。"))+siteLink('review',T("进入共创站")))
+else if(route==='review')retryHub()
 
 watchPanel(popup,show,null)
 enableBookNavigation(refreshStats)
-cloudState='ready'
 if(who.logged)cloud.read().then(()=>{
  for(const [key,id] of cloud.byKey){
    if(cloud.marks.favorites.has(id))state.fav[key.split('-')[0]]=true
