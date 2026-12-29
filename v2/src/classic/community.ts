@@ -32,7 +32,7 @@ export class Community{
    this.records=pages;this.ready=true
   }catch{return}
  }
- mount(box:HTMLDialogElement,choices:()=>Choice[],title:(key:string)=>string,login:()=>void,open:(i:number)=>void){
+ mount(box:HTMLDialogElement,choices:(key:string)=>{name:string,rows:Choice[]},title:(key:string)=>string,login:()=>void,open:(i:number)=>void){
   const bucket=this.db.storage.from('mirine-community')
   const get=<E extends HTMLElement=HTMLElement>(s:string)=>box.querySelector<E>(s)!
   let preview='',version=0
@@ -60,23 +60,36 @@ export class Community{
   const offer=(key='',old?:Ticket)=>{
    if(!requireUser())return
    const body=panel('投稿补图'),v=version
-   const list=choices()
+   const {name,rows:list}=choices(key)
    if(key&&!list.some(x=>x.key===key)){line(body,'本套尚未录入云端目录，请在正式收录后投稿。');return}
-   body.innerHTML=`<form><label>查找套装<input type="search" placeholder="成员、套装名或月份"></label>
-    <label>投稿位置<select required></select></label>
+   if(!list.length){line(body,name+' 暂无可补图的位置。可在写真详情页提交更高清版本。');return}
+   body.innerHTML=`<form><label>查找套装<input type="search" placeholder="套装名、款式或月份"></label>
+    <p class="scope" aria-live="polite"></p><div class="targets" role="radiogroup" aria-label="投稿位置"></div>
     <label>单张写真<input type="file" required accept="image/jpeg,image/webp,image/png"></label><img hidden alt="投稿预览">
     <label>公开署名<input name="credit" required maxlength="30" placeholder="昵称，或填写匿名"></label>
     <label>给管理员的说明<textarea maxlength="500" placeholder="图片来源或修正说明"></textarea></label>
     <label><input type="checkbox" required> 我有权分享此图，同意审核通过后公开图片和署名。</label>
     <button>提交审核</button></form>`
-   const search=get<HTMLInputElement>('input[type=search]'),select=get<HTMLSelectElement>('select'),file=get<HTMLInputElement>('input[type=file]'),img=get<HTMLImageElement>('img'),status=get('[role=status]')
+   const search=get<HTMLInputElement>('input[type=search]'),targets=get('.targets'),file=get<HTMLInputElement>('input[type=file]'),img=get<HTMLImageElement>('img'),status=get('[role=status]')
    const credit=get<HTMLInputElement>('[name=credit]'),desc=get<HTMLTextAreaElement>('textarea')
    credit.value=old?.payload.credit||'';desc.value=old?.payload.description||''
+   if(key)search.closest('label')!.hidden=true
    const options=()=>{
-    select.replaceChildren(new Option('请选择投稿位置',''))
-    for(const c of list.filter(c=>c.title.includes(search.value.trim())).sort((a,b)=>+b.missing-+a.missing))select.add(new Option((c.missing?'补图 · ':'高清 · ')+c.title,c.key))
+    const q=search.value.trim().toLowerCase()
+    const rows=list.filter(c=>c.title.toLowerCase().includes(q))
+    const selected=targets.querySelector<HTMLInputElement>('input:checked')?.value
+    get('.scope').textContent=key?(list[0].missing?'指定补图位置':'提交更高清版本'):name+' · 待补图 '+rows.length+' / '+list.length+' 张'
+    targets.replaceChildren(...rows.map(c=>{
+     const label=document.createElement('label'),radio=document.createElement('input')
+     radio.type='radio';radio.name='target';radio.required=true;radio.value=c.key
+     radio.checked=key===c.key||selected===c.key
+     label.append(radio,document.createTextNode(key?c.title:c.title.replace(name+' · ','')))
+     return label
+    }))
+    targets.scrollTop=0
+    if(!rows.length)line(targets,'没有匹配的位置，请更换关键词。')
    }
-   options();if(key)select.value=key
+   options()
    search.oninput=options
    file.onchange=()=>{
     if(preview)URL.revokeObjectURL(preview)
@@ -87,7 +100,9 @@ export class Community{
    get('form').onsubmit=async e=>{
     e.preventDefault()
     if(!credit.value.trim()){status.textContent='请填写署名';return}
-    const [idx,pos]=select.value.split('-').map(Number)
+    const chosen=targets.querySelector<HTMLInputElement>('input:checked')
+    if(!chosen){status.textContent='请选择投稿位置';return}
+    const [idx,pos]=chosen.value.split('-').map(Number)
     const input={idx,pos,credit:credit.value.trim(),description:desc.value,path:this.uid+'/'+crypto.randomUUID()+'.webp'}
     submit.disabled=true;status.textContent='正在处理照片…'
     try{

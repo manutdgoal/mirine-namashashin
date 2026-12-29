@@ -2307,7 +2307,15 @@ function retryHub(){
 function pick(k=''){return nativeHub?nativeHub.offer(k):retryHub()}
 const titleOf=k=>{const [i,j]=k.split('-').map(Number),x=byId.get(i);return x?(memberFor(i).name+' · '+T(x.name)+' · '+T(x.labels[j])):k}
 function credits(){return nativeHub?nativeHub.credits():retryHub()}
-const nativeHub=hub.ready?hub.mount(modal,()=>catalog.filter(x=>!x.live&&x.i<1000000).flatMap(x=>keys(x).map(key=>({key,title:titleOf(key)+' · '+x.date,missing:!originals.get(key)?.pic}))),titleOf,profile,show):null
+function submissionChoices(target=''){
+ const item=target?byId.get(Number(target.split('-')[0])):null
+ const scope=item?[item]:sets
+ const rows=scope.filter(x=>!x.live&&x.i<1000000).sort((a,b)=>b.date.localeCompare(a.date))
+ .flatMap(x=>keys(x).filter(k=>target?k===target:!originals.get(k)?.pic)
+ .map(key=>({key,title:titleOf(key)+' · '+x.date,missing:!originals.get(key)?.pic})))
+ return {name:(item?memberFor(item.i):member).name,rows}
+}
+const nativeHub=hub.ready?hub.mount(modal,submissionChoices,titleOf,profile,show):null
 modal.addEventListener('close',()=>{delete modal.dataset.credits;modal.innerHTML=''
  if(/^#(offer|account|members)/.test(location.hash))history.replaceState(null,'',location.pathname+location.search)})
 document.addEventListener('click',e=>{
@@ -2326,7 +2334,7 @@ function refreshStats(){
   const total=list.reduce((n,x)=>n+x.n,0),got=list.reduce((n,x)=>n+count(x),0),filled=list.reduce((n,x)=>n+x.filled,0)
   el(id).innerHTML='<span>'+list.length+(" "+T("条记录")+"</span><span>"+T("单图")+" ")+filled+' / '+total+'</span>'+(got?("<span>"+T("拥有")+" ")+got+'</span>':'')
  }
- el('gapcount').textContent=sets.reduce((n,x)=>n+x.n-x.filled,0)
+ el('gapcount').textContent=sets.reduce((n,x)=>x.live||x.i>=1000000?n:n+x.shots.filter(s=>!s.pic).length,0)
  el('sync').textContent=err?T("浏览器已限制存储"):syncError?'同步失败，请刷新':busy||!synced?'同步中…':who.logged?(albumLocale.jp?'クラウド同期 · 未掲載は端末保存':'云端同步 · 缺图位存本机'):T('本机保存')
  el('frontAccount').textContent=el('account').textContent=who.logged?(albumLocale.jp?'アカウント':albumLocale.tag==='zh-TW'?'我的帳號':'我的账号'):(albumLocale.jp?'ログイン':albumLocale.tag==='zh-TW'?'登入 / 註冊':'登录 / 注册')
  el('quickView').href='?view=compact&member='+member.slug

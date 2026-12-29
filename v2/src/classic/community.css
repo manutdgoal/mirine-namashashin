@@ -6,7 +6,14 @@
 .hub button,.hub summary{padding:9px 12px;border-radius:14px;background:#f3effb;color:#62438d;cursor:pointer;font-weight:600;margin:3px 0}
 .hub form button,.hub button:hover{background:#714ba3;color:white}
 .hub label{display:block;margin:12px 0}
-.hub input:not([type=checkbox]),.hub textarea,.hub select{display:block;width:100%;font:inherit;border:1px solid #dfd6ec;border-radius:10px;padding:10px;margin:5px 0;box-sizing:border-box}
+.hub input:not([type=checkbox],[type=radio]),.hub textarea,.hub select{display:block;width:100%;font:inherit;border:1px solid #dfd6ec;border-radius:10px;padding:10px;margin:5px 0;box-sizing:border-box}
 .hub img{max-width:100%;max-height:48vh;object-fit:contain}
 .hub article{border-top:1px solid #e7e0ef;padding:12px 0}
 .hub p{margin:6px 0}.hub [role=status]{color:#874354}.hub button:disabled{opacity:.5}
+.hub label[hidden]{display:none}
+.hub .scope{font-weight:600;color:#694293}
+.hub .targets{max-height:min(29dvh,260px);overflow:auto;overscroll-behavior:contain;border:1px solid #e4dbef;border-radius:12px}
+.hub .targets label{margin:0;padding:11px 12px;display:flex;align-items:center;gap:9px;border-bottom:1px solid #eee9f5;cursor:pointer;font-size:14px}
+.hub .targets label:last-child{border:0}
+.hub .targets label:has(:checked),.hub .targets label:hover{background:#f3edfd;color:#603791}
+.hub .targets input{accent-color:#714ba3;flex:none}
