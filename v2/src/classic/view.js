@@ -1,4 +1,4 @@
-export function start(snapshot,cloud,profile){
+export function start(snapshot,cloud,profile,center){
 const {members}=snapshot,sets=snapshot.series.filter(x=>x.i<1000);
 // Keys are the canonical text in the original edition. Never translate data used as IDs,
 // member names, query terms for Japanese marketplaces, credits or submission content.
@@ -2337,6 +2337,7 @@ function refreshStats(){
  el('quickView').href='?view=compact&member='+member.slug
 }
 refreshStats()
+center?.(()=>!synced||busy?null:{members,open:show,rows:catalog.map(x=>({member:memberFor(x.i),i:x.i,date:x.date,title:T(x.name),liked:!!state.fav[x.i],slots:x.labels.map((l,j)=>({label:T(l),got:!!state.got[x.i+"-"+j],local:!x.shots[j]?.pic}))}))})
 const route=location.hash.slice(1)
 if(route==='account')profile()
 else if(route==='members')credits()

@@ -1,0 +1,122 @@
+import type {SupabaseClient} from '@supabase/supabase-js'
+import css from './center.css?inline'
+type Member={slug:string,name:string}
+type Row={member:Member,i:number,date:string,title:string,liked:boolean,slots:{label:string,got:boolean,local:boolean}[]}
+type Snapshot={members:Member[],rows:Row[],open:(id:number)=>void}
+export function installCenter(host:ShadowRoot,auth:HTMLDialogElement,db:SupabaseClient,id:string,read:()=>Snapshot|null){
+ const entry=document.createElement('button')
+ entry.textContent='个人收藏中心  →'
+ entry.id='collectionEntry'
+ entry.style.cssText='background:#f2ebfb;color:#644189;font:600 16px system-ui;border:none;border-radius:16px;padding:16px;width:85%;margin:8px 0 10px'
+ host.querySelector('#account')!.before(entry)
+ const dialog=document.createElement('dialog')
+ dialog.style.cssText='width:min(820px,96vw);max-height:90dvh;padding:0;border:none;border-radius:22px;overflow:auto;background:white'
+ dialog.setAttribute('aria-label','个人收藏中心')
+ document.body.append(dialog)
+ const shell=document.createElement('div')
+ dialog.append(shell)
+ const root=shell.attachShadow({mode:'open'})
+ root.innerHTML=`<style>${css}</style>
+ <header><strong>个人收藏中心</strong><button id="back">返回账号</button></header>
+ <section><details id="edit"><summary>个人资料</summary>
+ <form><label>昵称<input required maxlength="60" id="nick"></label>
+ <label>头像<select id="icon"></select></label><label>推し成员<select id="oshi"><option value="">未设置</option></select></label>
+ <button id="save" disabled>保存</button></form></details><small role="status"></small>
+ <div id="total"></div><details><summary>查看各成员收集进度</summary><div id="progress"></div></details>
+ <div class="tools"><select aria-label="成员" id="member"><option value="">全部成员</option></select>
+ <select aria-label="清单" id="mode"><option>我的收藏</option><option>我的持有</option><option>已集齐</option><option>收集中</option><option>缺卡清单</option><option>全部套装</option></select>
+ <input type="search" placeholder="搜索套装或月份" aria-label="搜索" id="query"><button id="csv">导出 CSV</button></div>
+ <small id="note"></small><div id="rows"></div><button id="more">显示更多</button>
+ <p>按图鉴全部款式计算，含待补图位置。带 * 的位置仅在本机记录。其他设备的变更请刷新后查看。</p></section>`
+ const el=(s:string)=>root.querySelector<HTMLElement>(s)!
+ const select=(s:string)=>root.querySelector<HTMLSelectElement>(s)!
+ const nick=root.querySelector<HTMLInputElement>('#nick')!,icon=select('#icon'),oshi=select('#oshi'),member=select('#member'),mode=select('#mode'),query=root.querySelector<HTMLInputElement>('#query')!
+ const save=root.querySelector<HTMLButtonElement>('#save')!
+ const icons=['🌸','🌙','💎','🦋','🌻','🍀','🐈','🎀']
+ icons.forEach(v=>icon.add(new Option(v,v)))
+ el('#back').onclick=()=>dialog.close()
+ let data:Snapshot,filtered:Row[]=[],limit=30
+ const count=(r:Row)=>r.slots.filter(s=>s.got).length
+ const labels=(r:Row,got:boolean)=>r.slots.filter(s=>s.got===got).map(s=>s.label+(s.local?'*':'')).join('、')
+ function stats(rows:Row[]){
+  const n=rows.reduce((a,r)=>a+count(r),0),total=rows.reduce((a,r)=>a+r.slots.length,0)
+  return {n,total,percent:total?(100*n/total).toFixed(1)+'%':'—',complete:rows.filter(r=>count(r)===r.slots.length).length}
+ }
+ function render(){
+  const rows=data.rows.filter(r=>!member.value||r.member.slug===member.value)
+  const s=stats(rows)
+  el('#total').innerHTML='<b>'+s.percent+'</b> 持有 '+s.n+' / '+s.total+' 张　集齐 '+s.complete+' / '+rows.length+' 套'
+  const i=mode.selectedIndex,q=query.value.trim().toLowerCase()
+  filtered=rows.filter(r=>{
+   const n=count(r),all=n===r.slots.length
+   return [r.liked,n>0,all,n>0&&!all,!all,true][i]&&(r.title+r.date+r.member.name).toLowerCase().includes(q)
+  })
+  const list=el('#rows')
+  list.replaceChildren()
+  el('#note').textContent=filtered.length?filtered.length+' 套 · 点击套装查看详情，导出包含全部筛选结果':'暂无符合条件的套装'
+  root.querySelector<HTMLButtonElement>('#csv')!.disabled=!filtered.length
+  for(const r of filtered.slice(0,limit)){
+   const b=document.createElement('button'),title=document.createElement('strong'),sub=document.createElement('small')
+   title.textContent=(r.liked?'♥  ':'')+r.member.name+' · '+r.title
+   const missing=labels(r,false)
+   sub.textContent=r.date+'　'+count(r)+' / '+r.slots.length+'　'+(missing?'缺 '+missing:'已集齐 ✓')
+   b.append(title,sub)
+   b.onclick=()=>{dialog.close();auth.close();data.open(r.i)}
+   list.append(b)
+  }
+  el('#more').hidden=limit>=filtered.length
+ }
+ for(const c of [member,mode,query])c.oninput=()=>{limit=30;render()}
+ el('#more').onclick=()=>{limit+=30;render()}
+ el('#csv').onclick=()=>{
+  const lines=[['成员','发行日期','套装','已收藏','已持有','缺卡','已集齐'],...filtered.map(r=>[r.member.name,r.date,r.title,r.liked?'是':'否',labels(r,true),labels(r,false),count(r)===r.slots.length?'是':'否'])]
+  const csv=lines.map(l=>l.map(v=>'"'+(/^[\s]*[=+@-]/.test(v)?"'":'')+v.replaceAll('"','""')+'"').join(',')).join('\r\n')
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}))
+  a.download='Mirine-'+mode.value+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+ }
+ const status=el('small[role]')
+ function identity(){el('#edit summary').textContent=icon.value+' '+nick.value+(oshi.value?' · 推し '+oshi.selectedOptions[0].text:'')+'　编辑资料'}
+ async function profile(){
+  const [p,u]=await Promise.all([db.from('profiles').select('display_name').eq('id',id).single(),db.auth.getUser()])
+  if(!p.data||u.data.user?.id!==id)throw Error()
+  const meta=u.data.user.user_metadata||{}
+  nick.value=p.data.display_name
+  icon.value=icons.includes(meta.mirine_icon)?meta.mirine_icon:icons[0]
+  oshi.value=meta.mirine_oshi||''
+  if(oshi.selectedIndex<0)oshi.selectedIndex=0
+  identity();save.disabled=false
+ }
+ root.querySelector('form')!.onsubmit=async e=>{
+  e.preventDefault()
+  if(!nick.value.trim()){status.textContent='请输入昵称';return}
+  save.disabled=true;status.textContent='保存中…'
+  try{
+   const p=await db.from('profiles').update({display_name:nick.value.trim()}).eq('id',id).select('id').single()
+   if(p.error)throw p.error
+   const u=await db.auth.updateUser({data:{mirine_icon:icon.value,mirine_oshi:oshi.value}})
+   if(u.error){status.textContent='昵称已保存，头像和推し未保存，请重试';return}
+   identity();status.textContent='个人资料已保存'
+  }catch{status.textContent='保存失败，请重试'}finally{save.disabled=false}
+ }
+ entry.onclick=()=>{
+  const snap=read()
+  if(!snap){entry.textContent='同步未完成，请稍后重试或刷新';return}
+  data=snap
+  entry.textContent='个人收藏中心  →'
+  data.rows.sort((a,b)=>b.date.localeCompare(a.date))
+  const progress=el('#progress')
+  progress.replaceChildren()
+  for(const m of data.members){
+   if(member.options.length<=data.members.length){member.add(new Option(m.name,m.slug));oshi.add(new Option(m.name,m.slug))}
+   const s=stats(data.rows.filter(r=>r.member.slug===m.slug))
+   const b=document.createElement('button'),bar=document.createElement('progress')
+   bar.max=s.total||1;bar.value=s.n
+   b.textContent=m.name+'　'+s.percent+' · '+s.n+'/'+s.total+' 张'
+   b.append(bar);b.onclick=()=>{member.value=m.slug;limit=30;render();progress.closest('details')!.open=false}
+   progress.append(b)
+  }
+  render();dialog.showModal();dialog.scrollTop=0
+  if(save.disabled&&!status.textContent)void profile().catch(()=>{status.textContent='资料读取失败，请刷新后再试。'})
+ }
+}
