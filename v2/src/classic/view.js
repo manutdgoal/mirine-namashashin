@@ -1,3 +1,4 @@
+import {ui} from "../lib/ui"
 export function start(hub,snapshot,cloud,profile,center){
 const {members}=snapshot,sets=snapshot.series.filter(x=>x.i<1000);
 // Keys are the canonical text in the original edition. Never translate data used as IDs,
@@ -16,6 +17,11 @@ const albumLocale=(()=>{
  if(requested>=0)remember()
  document.documentElement.lang=languages[index]
  const messages=new Map([
+["简洁版 · CSV",["簡潔版 · CSV","軽量版 · CSV"]],
+["已核对发行信息，开放单张补图。", ["已核對發行資訊，開放單張補圖。", "発売情報を確認済みです。画像を1枚ずつ投稿できます。"]],
+["按官方发行信息新增。正式录入前，标记保存在本机，暂不开放补图。", ["按官方發行資訊新增。正式錄入前，標記儲存在本機，暫不開放補圖。", "公式情報に基づく仮登録です。正式登録まで記録は端末に保存され、画像投稿はできません。"]],
+["稀有度暂未评定。款式编号用于整理，详情以官方公告及实物为准。", ["稀有度暫未評定。款式編號用於整理，詳情以官方公告及實物為準。", "レア度は未評価です。番号は整理用です。詳細は公式情報と実物をご確認ください。"]],
+
 ["整套参考", ["整套參考", "セット参考画像"]],
 ["商品缩略图来自原出品页，摆放顺序可能不同。", ["商品縮圖來自原刊登頁，排列順序可能不同。", "出品ページのサムネイルです。並び順は出品ごとに異なります。"]],
 ["商品预览", ["商品預覽", "出品プレビュー"]],
@@ -1366,7 +1372,7 @@ function previewLinks(x,dialog){
  if(!choices.length)return
  const button=dialog.querySelector('#zoom')
  const note=button.parentElement.querySelector('.note')
- const links=choices.map((r,i)=>'<a target="_blank" rel="noopener noreferrer" href="'+r.link+'">'+statusLabels[r.channel]+' '+(i+1)+' ↗</a>').join(' ')
+ const links=choices.map((r,i)=>'<a target="_blank" rel="noopener noreferrer" href="'+r.link+'">'+T(statusLabels[r.channel])+' '+(i+1)+' ↗</a>').join(' ')
  note.innerHTML='<small>'+T('整套参考')+' · '+T('不计入单图')+'</small>'
  button.disabled=false
  button.setAttribute('aria-label',T('查看商品原页'))
@@ -1469,7 +1475,7 @@ function watchPanel(openBox,goSet,admin){
   const pending=(watchData.pending||[]).filter(r=>atIndex||r.targets?.includes(member.slug))
  if(pending.length){
   const box=document.createElement('details'),head=document.createElement('summary')
-  head.textContent='待核对的官方线索 · '+pending.length+' 条'
+  head.textContent=`${ui("待核对的官方线索 ·")} `+pending.length+` ${ui("条")}`
   box.append(head)
   for(const item of pending.filter(liveSource).slice(0,25)){
    const row=document.createElement('p'),a=document.createElement('a')
@@ -1938,7 +1944,7 @@ function localOnly(){
 }
 const copies=k=>Number(state.got[k]||0)
 async function change(x,slots,table,add,apply,quantity){
- if(table==='owned_photos'&&!add&&slots.some(k=>copies(k)>1)&&!confirm('取消持有会一并清除重复张数，确定继续？'))return
+ if(table==='owned_photos'&&!add&&slots.some(k=>copies(k)>1)&&!confirm(ui("取消持有会一并清除重复张数，确定继续？")))return
  if(busy||!synced)return
  busy=true;refreshStats()
  if(cur===x)dlg.querySelectorAll('.copies button').forEach(b=>b.disabled=true)
@@ -1954,7 +1960,7 @@ async function change(x,slots,table,add,apply,quantity){
   }
  }catch(error){
    if(dlg.open&&cur===x&&tab==='album')album()
-   const alert=document.createElement('div');alert.id='classicMsg';alert.textContent=error.message==='existing-note'?'这张已有备注，已保留原文，无法调整数量。':'保存失败，请刷新后重试'
+   const alert=document.createElement('div');alert.id='classicMsg';alert.textContent=error.message==='existing-note'?ui("这张已有备注，已保留原文，无法调整数量。"):ui("保存失败，请刷新后重试")
    ;(dlg.open?dlg:document.body).append(alert);setTimeout(()=>alert.remove(),3000)
  }finally{busy=false;refreshStats()}
 }
@@ -2060,7 +2066,7 @@ let st='';if(crop){let [a,b,w,h]=crop;st=`width:${10000/w}%;height:auto;left:${-
 return `<span class="ph">${icon("pic")}<span>${!url||broken.has(url)?T("待补图"):T("图片载入中")}</span></span>${!url||broken.has(url)?'':`<img loading="${lazy?'lazy':'eager'}" src="${asset(url)}" style="${st}" alt="${alt}" class="refimg">`}`}
 function fail(t){if(!t.isConnected)return;broken.add(t.src);t.previousElementSibling.lastElementChild.textContent=T("图片暂不可用");t.remove()}
 function tile(x){
-const own=view==='owned'&&ownedpic(x),num=count(x),tag=own?T("我的图片"):previewOptions(x).length?T("整套参考"):x.live&&!x.filled?(x.approved?'已入库 · 待补图':T("新系列 · 待补图")):x.c==='签名线索'?T("签名待核"):!x.filled?(['系列样图','会场海报'].includes(x.type)?T(x.type)+(" "+T("· 待补")):T("参考封面 · 待补")):x.check?(T("有图")+" ")+x.filled+' / '+x.n:''
+const own=view==='owned'&&ownedpic(x),num=count(x),tag=own?T("我的图片"):previewOptions(x).length?T("整套参考"):x.live&&!x.filled?(x.approved?ui("已入库 · 待补图"):T("新系列 · 待补图")):x.c==='签名线索'?T("签名待核"):!x.filled?(['系列样图','会场海报'].includes(x.type)?T(x.type)+(" "+T("· 待补")):T("参考封面 · 待补")):x.check?(T("有图")+" ")+x.filled+' / '+x.n:''
 return `<article class="card"><button class="open" data-open="${x.i}"><div class="cover" style="--back:${color[x.i%5]}">${(!own&&externalCard(x,true))||image(own||thumbnail(x),T(x.name),null,true)}<span class="tag">${x.n} ${T("张")}</span>${tag?'<span class="kind">'+tag+'</span>':''}</div><h3 class="name" title="${T(x.name)}">${T(x.short||x.name)}</h3><div class="meta">${x.date.replaceAll('-','.')} · ${T(x.c)}</div><div class="foot">${stars(x)}<strong class="${num==x.n?'yes':''}">${num==x.n?T("✓ コンプ"):num+' / '+x.n}</strong></div></button>${fav(x)}</article>`}
 function render(){
 if(atIndex)return
@@ -2077,7 +2083,7 @@ if(filtered)el('reset').onclick=()=>go(view)
 if(view==='owned'&&who.logged){
  const exchange=document.createElement('button')
  exchange.className='slim'
- exchange.textContent=albumLocale.jp?'交換リスト':albumLocale.tag==='zh-TW'?'交換清單':'交换清单'
+ exchange.textContent=ui('交换清单')
  exchange.id='exchangeList'
  exchange.disabled=!synced||busy
  exchange.onclick=()=>openExchange?.(member.slug)
@@ -2098,7 +2104,7 @@ function go(k){view=k;sz=0;mode='any';['month','chan','q'].forEach(t=>el(t).valu
 for(const k of ['all','liked','owned','progress'])el(k).onclick=()=>go(k=='progress'?'owned':k=='home'?'all':k)
 el('home').onclick=()=>location.href=albumLocale.url('?v=27')
 for(const k of ['month','chan','order','q'])el(k).oninput=render
-document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;if(d.size!=null){sz=+d.size;render()}if(d.open!=null)show(+d.open);if(d.like!=null){const x=byId.get(+d.like),add=!state.fav[x.i];if(!add&&who.logged&&keys(x).some(k=>cloud.marks.favorites.has(cloud.byKey.get(k)))&&!keys(x).filter(k=>!standalone(k)).every(k=>cloud.marks.favorites.has(cloud.byKey.get(k)))&&!confirm('本套含单张收藏，确定取消本套内所有收藏？'))return;change(x,keys(x),'favorites',add,()=>state.fav[x.i]=add)}if(d.close)el(d.close).close()})
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;if(d.size!=null){sz=+d.size;render()}if(d.open!=null)show(+d.open);if(d.like!=null){const x=byId.get(+d.like),add=!state.fav[x.i];if(!add&&who.logged&&keys(x).some(k=>cloud.marks.favorites.has(cloud.byKey.get(k)))&&!keys(x).filter(k=>!standalone(k)).every(k=>cloud.marks.favorites.has(cloud.byKey.get(k)))&&!confirm(ui("本套含单张收藏，确定取消本套内所有收藏？")))return;change(x,keys(x),'favorites',add,()=>state.fav[x.i]=add)}if(d.close)el(d.close).close()})
 render()
 
 const close=(d='detail')=>`<button class="close" data-close="${d}" aria-label="${T("关闭")}">${icon('close')}</button>`
@@ -2267,7 +2273,7 @@ const cards=x.labels.map((l,j)=>{
  return `<div class="slot ${got?'checked':''}">
  <button class="check" data-j="${j}" aria-pressed="${got}"><i>${got?icon('ok',18):''}</i>${T(l)}</button>
  <button aria-label="${u?T("查看"):T("存本机")}${T(l)}" class="cover" data-img="${j}">${u?(!images[k]&&!activeImages.has(u)?pendingShot(j):ref.frame&&!images[k]?framed(ref,T(l)):image(u,T(l))):icon('pic',26)+("<span>"+T("待补图")+"</span>")}${images[k]?("<span class=\"mytag\">"+T("本机")+"</span>"):''}</button>
- <div class="copies"><button data-step="-1" data-index="${j}" aria-label="减少 ${T(l)}" ${got?'':'disabled'}>−</button><output>${copies(k)}${albumLocale.jp?'枚':'张'}</output><button data-step="1" data-index="${j}" aria-label="增加 ${T(l)}" ${copies(k)>=999?'disabled':''}>＋</button></div>
+ <div class="copies"><button data-step="-1" data-index="${j}" aria-label="${ui("减少")} ${T(l)}" ${got?'':'disabled'}>−</button><output>${copies(k)}${ui("张")}</output><button data-step="1" data-index="${j}" aria-label="${ui("增加")} ${T(l)}" ${copies(k)>=999?'disabled':''}>＋</button></div>
  <div class="src">${ref.credit?("<span class=\"credit\">"+T("供图 ·")+" ")+safe(ref.credit)+'</span>':ref.pic?link(ref.url,T(ref.source))+(ref.link&&ref.link!==ref.url?' '+link(ref.link,T("编号")):''):find}${ref.note?'<small>'+T(ref.note)+'</small>':''}${images[k]&&ref.pic?'<button data-see="'+j+("\">"+T("看参考")+"</button>"):''}</div>
  <button class="offer ${ref.pic?'upgrade':''}" data-offer="${k}">${ref.pic?T("提交更高清版本"):T("投稿补图")}</button>${who.admin?'<button class="past" data-action="history:'+k+("\">"+T("版本记录")+"</button>"):''}<div class="slotfoot"><button data-add="${j}">${icon('up',15)}${images[k]?T("更换"):T("存本机")}</button>${images[k]?`<button data-del="${j}">${T("删除")}</button>`:''}</div></div>`
 }).join('')
@@ -2278,7 +2284,7 @@ el('bulk').onclick=()=>{change(x,kk,'owned_photos',n!==x.n,()=>kk.forEach(k=>sta
 el('pane').onclick=e=>{let t=e.target.closest('button');if(!t)return;if(t.dataset.step){
  const k=kk[+t.dataset.index],old=copies(k),next=old+Number(t.dataset.step)
  if(next<0||next>999)return
- if(!synced||busy)return notice('同步中，请稍候')
+ if(!synced||busy)return notice(ui("同步中，请稍候"))
  return change(x,[k],'owned_photos',next>0,()=>state.got[k]=next,old&&next)
 }
 let {j,img,add,del,see}=t.dataset;if(see!=null)return zoom(x.shots[see].pic,+see);if(j!=null){const add=!state.got[kk[j]];change(x,[kk[j]],'owned_photos',add,()=>state.got[kk[j]]=add)}
@@ -2298,9 +2304,9 @@ await new Promise((ok,bad)=>{const tx=d.transaction('img','readwrite'),s=tx.obje
 if(images[k])URL.revokeObjectURL(images[k]);if(f){images[k]=URL.createObjectURL(f);
 const item=catalog.find(x=>x.i===Number(k.split('-')[0]))
 if(who.logged&&item&&!standalone(k)){
- if(!synced||busy)throw Error('图片已保存在本机，请稍后手动勾选拥有。')
+ if(!synced||busy)throw Error(ui('图片已保存在本机，请稍后手动勾选拥有。'))
  await change(item,[k],'owned_photos',true,()=>{state.got[k] ||= 1})
- if(!state.got[k])throw Error('图片已保存在本机，拥有标记未同步。')
+ if(!state.got[k])throw Error(ui('图片已保存在本机，拥有标记未同步。'))
 }else state.got[k] ||= 1}else delete images[k]
 save();if(dlg.open&&cur&&tab=='album'){album();notice(f?T("图片已保存在本机。"):T("已删除本机图片。"))}
 }catch(e){notice(e.message||T("无法读取该图片。"))}
@@ -2324,26 +2330,26 @@ function dailyHistory(i){
  details.ontoggle=async()=>{
   if(!details.open||details.querySelector('article'))return
   const panel=document.createElement('article')
-  details.append(panel);panel.textContent='正在读取历史记录…'
+  details.append(panel);panel.textContent=ui("正在读取历史记录…")
   try{
    historyLoad??=fetch('./feed/history.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error();return r.json()})
    const rows=(await historyLoad)[i]||[]
-   panel.textContent=rows.length?'按日本时间采集日汇总。相同商品每天只计一次，不代表当天售出。':'近 90 天暂无匹配的整套记录。'
-   const kinds={asking:'标价',closed:'已售或交易中',auction:'落札'}
+   panel.textContent=rows.length?ui("按日本时间采集日汇总。相同商品每天只计一次，不代表当天售出。"):ui("近 90 天暂无匹配的整套记录。")
+   const kinds={asking:ui("标价"),closed:ui("已售或交易中"),auction:'落札'}
    for(const [day,channel,kind,n,low,middle,high] of rows){
     const line=document.createElement('div'),title=document.createElement('strong'),info=document.createElement('span')
-    title.textContent=day+' · '+statusLabels[channel]+' · '+kinds[kind]
-    info.textContent=n+' 件　中位价 '+yen(middle)+'　范围 '+yen(low)+' – '+yen(high)
+    title.textContent=day+' · '+T(statusLabels[channel])+' · '+kinds[kind]
+    info.textContent=n+` ${ui("件　中位价")} `+yen(middle)+`　${ui("范围")} `+yen(low)+' – '+yen(high)
     line.append(title,info);panel.append(line)
    }
-  }catch{historyLoad=null;panel.textContent='读取失败，请关闭再展开重试。';details.addEventListener('toggle',()=>panel.remove(),{once:true})}
+  }catch{historyLoad=null;panel.textContent=ui("读取失败，请关闭再展开重试。");details.addEventListener('toggle',()=>panel.remove(),{once:true})}
  }
 }
 function recentOffers(x){
  const rows=(watchData.prices||[]).filter(v=>v.i===x.i&&v.slug===memberFor(x.i)?.slug&&Number.isSafeInteger(v.price)&&v.price>0&&v.seen>Date.now()-14*86400000&&/^https:\/\/(?:jp\.mercari\.com\/item\/m\d+|paypayfleamarket\.yahoo\.co\.jp\/item\/z\d+|auctions\.yahoo\.co\.jp\/jp\/auction\/\w+)$/.test(v.link))
  if(!rows.length)return ''
- const items=rows.slice(0,12).map(v=>link(v.link,safe(statusLabels[v.channel])+' · '+yen(v.price)+' '+(v.sold?(v.channel==='auction'?'落札':'已售或交易中'):'标价')+' · '+new Date(v.seen).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai'})+' ↗'))
- return '<div class="offerList"><b>近期整套行情</b><span>日期为采集日。自动匹配，仅供参考，不计入成交统计。</span><div>'+items.join('')+'</div></div>'
+ const items=rows.slice(0,12).map(v=>link(v.link,safe(T(statusLabels[v.channel]))+' · '+yen(v.price)+' '+(v.sold?(v.channel==='auction'?'落札':ui("已售或交易中")):ui("标价"))+' · '+new Date(v.seen).toLocaleDateString(albumLocale.tag,{timeZone:'Asia/Shanghai'})+' ↗'))
+ return `<div class="offerList"><b>${ui("近期整套行情")}</b><span>${ui("日期为采集日。自动匹配，仅供参考，不计入成交统计。")}</span><div>`+items.join('')+'</div></div>'
 }
 function marketOffers(x){
  if(!x.offers?.length)return ''
@@ -2357,7 +2363,7 @@ H('#pane',`<div class="range"><select aria-label="${T("市场")}" id="market">${
 <div class="stats"><div><small>${T("已收录成交")}</small><b>${vs.length?vs.length+(" "+T("笔")):T("暂无样本")}</b></div><div><small>${T("中位价")}</small><b>${vs.length?yen(med(vs)):'—'}</b></div><div><small>${T("价格范围")}</small><b>${vs.length?yen(Math.min(...vs))+' – '+yen(Math.max(...vs)):'—'}</b></div></div>
 <p class="quiet">${T("按平台和规格分别统计，仅含收录的已售样本与本机录入。没有确切日期的样本不进入曲线。")}${iNote(x,platform)}</p>
 <div class="records">${fixed.map(([v,u,title])=>u?link(u,yen(v)+(platform===1?' '+T('落札')+' '+title:(" "+T("已售")))+' ↗'):`<span>${yen(v)} ${T(title)}</span>`).join('　')}${a.map((t,j)=>`<div class="row"><span>${t.date}　${yen(t.v)} ${T("· 本机")}</span><button class="quiet" data-remove="${j}">${T("移除")}</button></div>`).join('')}</div>
-<details id="priceDaily"><summary>近 90 天 · 整套价格历史</summary></details>${recentOffers(x)}${marketOffers(x)}<div class="row" style="margin:8px 0 12px"><b>${demo?T("模拟数据 · 非真实行情"):T("成交走势")}</b><button class="slim" id="demo">${demo?T("返回实际记录"):T("演示曲线")}</button></div>${plot(demo?eg:[...a,...fixed.filter(r=>/^\d{4}-/.test(r[2])).map(([v,u,date])=>({v,date}))])}
+<details id="priceDaily"><summary>${ui("近 90 天 · 整套价格历史")}</summary></details>${recentOffers(x)}${marketOffers(x)}<div class="row" style="margin:8px 0 12px"><b>${demo?T("模拟数据 · 非真实行情"):T("成交走势")}</b><button class="slim" id="demo">${demo?T("返回实际记录"):T("演示曲线")}</button></div>${plot(demo?eg:[...a,...fixed.filter(r=>/^\d{4}-/.test(r[2])).map(([v,u,date])=>({v,date}))])}
 <form id="add" class="range"><label>${T("成交日")} <input id="day" type="date" min="${x.date}" max="${new Date().toLocaleDateString('sv-SE')}" required></label><label>${T("日元")} <input type="number" id="price" min="1" max="99999999" placeholder="${T("成交价")}" required></label><button class="primary">${T("录入成交")}</button></form>`)
 dailyHistory(x.i)
 el('market').onchange=()=>{platform=+field('market');if(platform===1&&x.auctions?.length)object='set';demo=false;trade()};el('unit').onchange=()=>{object=field('unit');demo=false;trade()};el('demo').onclick=()=>{demo=!demo;trade()}
@@ -2425,7 +2431,7 @@ function enableBookNavigation(onChange){
   },()=>{
    if(id!==revision)return
    gallery.setAttribute('aria-busy','false')
-   gallery.innerHTML='<p class="loadnote">'+T("未能载入 {0}。请检查网络或上传的文件。",member.name+' · 缩略图')+(" <button class=\"slim\">"+T("重试")+"</button></p>")
+   gallery.innerHTML='<p class="loadnote">'+T("未能载入 {0}。请检查网络或上传的文件。",member.name+` ${ui("· 缩略图")}`)+(" <button class=\"slim\">"+T("重试")+"</button></p>")
    gallery.querySelector('button').onclick=()=>loadThumbnails(id)
   })
  }
@@ -2499,8 +2505,8 @@ function popup(title,body){
  modal.scrollTop=0
 }
 function retryHub(){
- if(loadingHub)return popup('共创中心','<p id="loadingHub">正在同步共创数据，请稍候…</p>')
- popup('共创中心','<p>未能读取共创数据，部分补图可能暂未显示。</p><button class="primary" id="retryHub">刷新重试</button>')
+ if(loadingHub)return popup(ui("共创中心"),`<p id="loadingHub">${ui("正在同步共创数据，请稍候…")}</p>`)
+ popup(ui("共创中心"),`<p>${ui("未能读取共创数据，部分补图可能暂未显示。")}</p><button class="primary" id="retryHub">${ui("刷新重试")}</button>`)
  el('retryHub').onclick=()=>location.reload()
 }
 function pick(k=''){return nativeHub?nativeHub.offer(k):retryHub()}
@@ -2537,9 +2543,9 @@ function refreshStats(){
   el(id).innerHTML='<span>'+list.length+(" "+T("条记录")+"</span><span>"+T("单图")+" ")+filled+' / '+total+'</span>'+(got?("<span>"+T("拥有")+" ")+got+'</span>':'')
  }
  el('gapcount').textContent=sets.reduce((n,x)=>x.live&&!x.approved?n:n+x.shots.filter(s=>!s.pic).length,0)
- el('sync').textContent=err?T("浏览器已限制存储"):syncError?'同步失败，请刷新':busy||!synced?'同步中…':who.logged?(albumLocale.jp?'クラウド同期 · 未掲載は端末保存':'云端同步 · 缺图位存本机'):T('本机保存')
+ el('sync').textContent=err?T("浏览器已限制存储"):syncError?ui("同步失败，请刷新"):busy||!synced?ui("同步中…"):who.logged?(ui('云端同步 · 缺图位存本机')):T('本机保存')
  el('frontAccount').textContent=el('account').textContent=who.logged?(albumLocale.jp?'アカウント':albumLocale.tag==='zh-TW'?'我的帳號':'我的账号'):(albumLocale.jp?'ログイン':albumLocale.tag==='zh-TW'?'登入 / 註冊':'登录 / 注册')
- el('quickView').href='?view=compact&member='+member.slug
+ el('quickView').href=albumLocale.url('?view=compact&member='+member.slug,true)
 }
 refreshStats()
 const openExchange=center?.(()=>!synced||busy?null:{members,open:show,rows:catalog.map(x=>({member:memberFor(x.i),i:x.i,date:x.date,title:T(x.name),liked:!!state.fav[x.i],slots:x.labels.map((l,j)=>({label:T(l),got:!!state.got[x.i+"-"+j],qty:copies(x.i+"-"+j),local:!x.shots[j]?.pic||(!!state.got[x.i+"-"+j]&&!cloud.marks.owned_photos.has(cloud.byKey.get(x.i+"-"+j)))}))}))})

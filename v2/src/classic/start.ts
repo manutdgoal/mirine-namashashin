@@ -1,3 +1,4 @@
+import {ui} from "../lib/ui"
 import {Community} from "./community";
 import {installCenter} from "./center";
 import "./theme.css";
@@ -14,7 +15,7 @@ auth.id="cloudProfile";
 const shadow=document.createElement("div");
 auth.append(shadow);
 const root=shadow.attachShadow({mode:"open"});
-root.innerHTML='<style>'+styles+'*{box-sizing:border-box}button{cursor:pointer}#close{position:absolute;right:20px;top:18px;background:none;font-size:22px;border:0;color:#644584}</style><button id="close" aria-label="关闭">×</button><div id="account">读取中…</div>';
+root.innerHTML='<style>'+styles+`*{box-sizing:border-box}button{cursor:pointer}#close{position:absolute;right:20px;top:18px;background:none;font-size:22px;border:0;color:#644584}</style><button id="close" aria-label="${ui("关闭")}">×</button><div id="account">${ui("读取中…")}</div>`;
 root.querySelector("button")!.onclick=()=>auth.close();
 const recovery=location.hash.includes("type=recovery")||location.hash.includes("error=");
 async function init(){
@@ -26,6 +27,7 @@ async function init(){
  const id=data.session?.user.id||"";
  app.outerHTML=markup;
  document.body.append(auth);
+ document.addEventListener('albumlanguage',()=>root.querySelector("button")!.setAttribute('aria-label',ui('关闭')));
  const profile=()=>{if(!auth.open)auth.showModal()};
  mountAccount(root.querySelector("#account")!,supabase);
  supabase.auth.onAuthStateChange((event,s)=>{
@@ -38,5 +40,5 @@ async function init(){
 }
 void init().catch(()=>{
  document.documentElement.classList.remove("opening-book");
- document.body.innerHTML='<p style="padding:3rem">图鉴加载失败，请刷新或<a href="?view=compact">打开简洁版</a>。</p>';
+ document.body.innerHTML=`<p style="padding:3rem">${ui("图鉴加载失败，请刷新或")}<a href="?view=compact">${ui("打开简洁版")}</a>。</p>`;
 });

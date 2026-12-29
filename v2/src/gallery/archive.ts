@@ -1,3 +1,4 @@
+import {ui} from "../lib/ui"
 import type { SupabaseClient } from "@supabase/supabase-js";
 type Client=SupabaseClient;
 type Shot={pic?:string,frame?:number[],url?:string};
@@ -6,7 +7,7 @@ const store="mirine-v1";
 const base=new URL("../",location.href);
 async function source(path:string){
  const res=await fetch(new URL(path,base));
- if(!res.ok) throw Error("无法读取旧版 "+path);
+ if(!res.ok) throw Error(`${ui("无法读取旧版")} `+path);
  return res.text();
 }
 export async function digest(blob:Blob){
@@ -19,29 +20,29 @@ function unpack(data:string){
 }
 export function importButton(box:HTMLElement,client:Client){
  const button=document.createElement("button"),msg=document.createElement("p");
- button.textContent="检查全员迁移进度";
+ button.textContent=ui("检查全员迁移进度");
  box.append(button,msg);
  let active=false;
  button.onclick=async()=>{
-  if(active){active=false;button.disabled=true;msg.textContent="正在暂停…";return}
+  if(active){active=false;button.disabled=true;msg.textContent=ui("正在暂停…");return}
   button.disabled=true;
   try{
    const members=await client.from("members").select("id,sort_order").order("sort_order");
    const probe=await client.from("photo_series").select("legacy_index").eq("legacy_index",0);
-   if(probe.error||!probe.data?.length||members.data?.length!==11) throw Error("请先确认 0004 已执行，且试点已发布。");
+   if(probe.error||!probe.data?.length||members.data?.length!==11) throw Error(ui("请先确认 0004 已执行，且试点已发布。"));
    const html=await source("index.html");
    const entries:Entry[]=["const sets","const akariSets","const hinanoSets","const moekaSets",",extraSets"].flatMap(k=>JSON.parse(html.split(k+"=")[1].split("];")[0]+"]"));
-   if(entries.length!==1674||new Set(entries.map(x=>x.i)).size!==1674)throw Error("旧版目录已变化，请重新盘点。");
+   if(entries.length!==1674||new Set(entries.map(x=>x.i)).size!==1674)throw Error(ui("旧版目录已变化，请重新盘点。"));
    const todo=new Set(entries.map(e=>e.i));
    for(const member of members.data){
     const rows=await client.from("photo_series").select("legacy_index").eq("legacy_member",member.id);
     if(rows.error)throw rows.error;
     rows.data.forEach(r=>todo.delete(r.legacy_index));
    }
-   if(!todo.size){msg.textContent="1,674 套已导入。请刷新查看统计。";return}
-   msg.textContent="待迁移 "+todo.size+" 套";
-   if(!confirm("将按成员上传并公开旧版剩余 "+todo.size+" 套。请保持本页打开，可暂停后继续。"))return;
-   active=true;button.disabled=false;button.textContent="暂停迁移";
+   if(!todo.size){msg.textContent=ui("1,674 套已导入。请刷新查看统计。");return}
+   msg.textContent=`${ui("待迁移")} `+todo.size+` ${ui("套")}`;
+   if(!confirm(`${ui("将按成员上传并公开旧版剩余")} `+todo.size+` ${ui("套。请保持本页打开，可暂停后继续。")}`))return;
+   active=true;button.disabled=false;button.textContent=ui("暂停迁移");
    const bucket=client.storage.from(store);
    const known=new Set<string>();
    for(let offset=0;;offset+=500){
@@ -76,7 +77,7 @@ export function importButton(box:HTMLElement,client:Client){
        const upload=await bucket.upload(path,b,{contentType:b.type,upsert:false});
        if(upload.error)throw upload.error;
        known.add(path);
-       msg.textContent=m.id+" · 已发布 "+(1674-todo.size)+"/1674 套 · 云端文件 "+known.size;
+       msg.textContent=m.id+` ${ui("· 已发布")} `+(1674-todo.size)+`${ui("/1674 套 · 云端文件")} `+known.size;
       }
      }));
      const failed=jobs.find(x=>x.status==="rejected");
@@ -88,8 +89,8 @@ export function importButton(box:HTMLElement,client:Client){
     }
    }
    if(!todo.size)location.reload();
-   else msg.textContent="已暂停，剩余 "+todo.size+" 套。";
-  }catch(e){msg.textContent="未完成，可重新检查续传。"+(e instanceof Error?e.message:"请确认 0004 和网络状态。")}
-  finally{active=false;button.disabled=false;button.textContent="检查全员迁移进度"}
+   else msg.textContent=`${ui("已暂停，剩余")} `+todo.size+` ${ui("套。")}`;
+  }catch(e){msg.textContent=ui("未完成，可重新检查续传。")+(e instanceof Error?e.message:ui("请确认 0004 和网络状态。"))}
+  finally{active=false;button.disabled=false;button.textContent=ui("检查全员迁移进度")}
  };
 }

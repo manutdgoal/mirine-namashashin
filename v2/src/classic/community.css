@@ -34,7 +34,7 @@
 @media(max-width:450px){#communityBox .hub nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#communityBox .hub nav button{font-size:13px;padding:8px 2px}}
 .hub .roster{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:6px}
 .hub .roster label{padding:7px 4px;margin:0;background:#f6f2fb;border-radius:9px;cursor:pointer}
-.hub .roster .exists{opacity:.55}.hub .exists:after{content:" 已收录";font-size:11px}
+.hub .roster .exists{opacity:.55}.hub .exists:after{content:attr(data-existing);font-size:11px}
 .hub details form{padding:12px 0}.hub details a{display:inline-block;margin-top:8px;color:#694293}
 .hub form button[type=button]{background:#f5eef6;color:#743960}
 #priceDaily{background:#f7f4fb;border-radius:13px;margin:12px 0;padding:12px 15px;color:#56426e;font-size:14px}
