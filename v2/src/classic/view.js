@@ -2089,18 +2089,53 @@ render()
 const close=(d='detail')=>`<button class="close" data-close="${d}" aria-label="${T("关闭")}">${icon('close')}</button>`
 const link=(url,t)=>url?`<a href="${url}" target="_blank" rel="noopener noreferrer">${t}</a>`:''
 for(const d of [dlg,pic])d.onclick=e=>{let r=d.getBoundingClientRect();if(e.target==d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))d.close()}
+function readyShots(){
+ return cur.shots.map((shot,j)=>activeImages.has(shot.pic)?j:-1).filter(j=>j>=0)
+}
+function refreshNavigation(){
+ const nav=pic.querySelector('.picnav')
+ if(!nav)return
+ const idx=Number(pic.dataset.position),seq=readyShots()
+ nav.querySelector('span').textContent=T(cur.labels[idx])+'　'+(seq.indexOf(idx)+1)+' / '+seq.length
+ for(const button of nav.querySelectorAll('button'))button.disabled=seq.length<2
+}
+function jumpPhoto(delta){
+ if(!pic.open||!pic.querySelector('.picnav'))return
+ const seq=readyShots(),step=seq.indexOf(Number(pic.dataset.position))
+ if(step<0||seq.length<2)return
+ const j=seq[(step+seq.length+delta)%seq.length]
+ const focus=pic.contains(document.activeElement)?document.activeElement.dataset.dir:null
+ zoom(cur.shots[j].pic,j)
+ if(focus)pic.querySelector('[data-dir="'+focus+'"]').focus({preventScroll:true})
+}
+let swipe=null
+pic.addEventListener('touchstart',e=>{
+ swipe=null
+ if(e.touches.length!==1||!pic.querySelector('.picnav')||e.target.closest('button,.picnav')||window.visualViewport?.scale>1.01)return
+ const {clientX:x,clientY:y}=e.touches[0]
+ if(x>24&&x<innerWidth-24)swipe={x,y}
+},{passive:true})
+pic.addEventListener('touchcancel',()=>{swipe=null})
+pic.addEventListener('close',()=>{swipe=null})
+pic.addEventListener('touchend',e=>{
+ const start=swipe
+ swipe=null
+ if(!start||e.touches.length||window.visualViewport?.scale>1.01)return
+ const dx=e.changedTouches[0].clientX-start.x,dy=e.changedTouches[0].clientY-start.y
+ if(Math.abs(dx)>=48&&Math.abs(dx)>1.5*Math.abs(dy))jumpPhoto(dx<0?1:-1)
+},{passive:true})
 function zoom(u,idx=-1){
+ swipe=null
  if(idx>=0&&!activeImages.has(u)){
   if(failed.has(idx))void loadShot(cur,idx)
   return
  }
- let seq=idx<0?[]:cur.shots.map((a,j)=>activeImages.has(a.pic)?j:-1).filter(j=>j>=0),step=seq.indexOf(idx)
  const label=idx<0?T("参考图"):T(cur.labels[idx])
- pic.innerHTML=close('large')+(idx>=0&&cur.shots[idx].frame?framed(cur.shots[idx],label):'<img alt="'+label+'" src="'+asset(u)+'">')+(idx<0?'':`<div class="picnav"><button data-dir="-1" ${seq.length<2?'disabled':''}>${T("上一张")}</button><span>${label}　${step+1} / ${seq.length}</span><button data-dir="1" ${seq.length<2?'disabled':''}>${T("下一张")}</button></div>`)
+ pic.innerHTML=close('large')+(idx>=0&&cur.shots[idx].frame?framed(cur.shots[idx],label):'<img alt="'+label+'" src="'+asset(u)+'">')+(idx<0?'':`<div class="picnav"><button data-dir="-1">${T("上一张")}</button><span aria-live="polite"></span><button data-dir="1">${T("下一张")}</button></div>`)
  pic.dataset.position=String(idx)
- function jump(delta){if(step<0||seq.length<2)return;let j=seq[(step+seq.length+delta)%seq.length];zoom(cur.shots[j].pic,j)}
- pic.querySelectorAll('[data-dir]').forEach(t=>t.onclick=()=>jump(+t.dataset.dir))
- pic.onkeydown=e=>{if(e.key=='ArrowRight')jump(1);if(e.key=='ArrowLeft')jump(-1)}
+ refreshNavigation()
+ pic.querySelectorAll('[data-dir]').forEach(t=>t.onclick=()=>jumpPhoto(+t.dataset.dir))
+ pic.onkeydown=e=>{if(e.key==='ArrowRight')jumpPhoto(1);if(e.key==='ArrowLeft')jumpPhoto(-1)}
  if(!pic.open)pic.showModal()
 }
 let platform=0,object='set',demo=false
@@ -2156,11 +2191,7 @@ async function loadShot(x,j){
    activeImages.set(ref.pic,url);window.mirineAssets[ref.pic]=url
   }
   updatePreview(x)
-  if(pic.open&&+pic.dataset.position>=0){
-   const pos=+pic.dataset.position,shown=document.activeElement?.dataset.dir
-   zoom(x.shots[pos].pic,pos)
-   if(shown)pic.querySelector('[data-dir="'+shown+'"]')?.focus({preventScroll:true})
-  }
+  if(pic.open&&+pic.dataset.position>=0)refreshNavigation()
  }catch{if(needed())failed.add(j)}
  if(needed())refreshShot(x,j)
 }
