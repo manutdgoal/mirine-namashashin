@@ -1756,9 +1756,9 @@ const memberNotes=(()=>{
   ['豆知識','本人のブログを読む','次の豆知識']
  ]
  const main=document.querySelector('.triviaDock')
- const detail=document.getElementById('detail'), large=document.getElementById('large')
- const detailDock=main.cloneNode(false),largeDock=main.cloneNode(false)
- const views=[main,detailDock,largeDock].map(box=>{
+ const detail=document.getElementById('detail')
+ const detailDock=main.cloneNode(false)
+ const views=[main,detailDock].map(box=>{
   box.innerHTML=`<div class="triviaBar"><a target="_blank" rel="noopener noreferrer"><b></b> ↗</a><div class="triviaTools"><span></span>
   <button type="button"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m6 5 5 5-5 5m6-10 5 5-5 5"/></svg></button></div></div>
   <div class="triviaSheets"></div>`
@@ -1767,7 +1767,7 @@ const memberNotes=(()=>{
   next.addEventListener('click',advance)
   return {box,link,counter,next,sheets}
  })
- // Dialogs render in the top layer. Keep the same state and timer across all three views.
+ // Dialogs render in the top layer. Keep the same state and timer across both views.
  function attach(){
   if(!slug)return
   if(detail.open&&detail.querySelector('.summary')&&!detail.contains(detailDock)){
@@ -1779,12 +1779,9 @@ const memberNotes=(()=>{
     wrap.append(detailDock,head)
    }
   }
-  if(large.open&&!large.querySelector('.inspect')&&!large.contains(largeDock)){
-   large.prepend(largeDock)
-  }
  }
  const observer=new MutationObserver(attach)
- for(const modal of [detail,large])observer.observe(modal,{childList:true,attributes:true,attributeFilter:['open']})
+ observer.observe(detail,{childList:true,attributes:true,attributeFilter:['open']})
  let slug='',lang=0,timer
  const rounds=new Map()
  function restart(){
