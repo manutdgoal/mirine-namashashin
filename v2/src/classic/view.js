@@ -1,5 +1,5 @@
 export function start(snapshot,cloud,profile){
-const {sets,akariSets,hinanoSets,moekaSets,members,extraSets}=snapshot;
+const {members}=snapshot,sets=snapshot.series.filter(x=>x.i<1000);
 // Keys are the canonical text in the original edition. Never translate data used as IDs,
 // member names, query terms for Japanese marketplaces, credits or submission content.
 const albumLocale=(()=>{
@@ -1274,31 +1274,38 @@ const albumLocale=(()=>{
 })()
 const T=albumLocale.translate
 
-const release="10";
+
 window.mirineOrigin="https://mirine-photo-note.drawnmallard256.chatgpt.site";
 const loadedGroups=new Set(),waiting=new Map()
 window.mirineAssets=Object.create(null)
-function installPhotos(name,photos){
- for(const [key,encoded] of Object.entries(photos)){
-  if(key in window.mirineAssets)continue
-  Object.defineProperty(window.mirineAssets,key,{configurable:true,get(){
-   const raw=atob(encoded.slice(encoded.indexOf(',')+1)),bytes=new Uint8Array(raw.length)
-   for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
-   const url=URL.createObjectURL(new Blob([bytes],{type:encoded.slice(5,encoded.indexOf(';'))}))
-   Object.defineProperty(window.mirineAssets,key,{value:url})
-   return url
-  }})
- }
- loadedGroups.add(name)
+async function readThumbnails({file,entries}){
+ const res=await fetch('./archive/'+file)
+ if(!res.ok)throw Error('thumbnail file')
+ const pack=await res.blob()
+ let offset=0
+ const images=entries.map(([key,size])=>{
+  const image=pack.slice(offset,offset+size,'image/webp')
+  offset+=size
+  return [key,image]
+ })
+ if(offset!==pack.size)throw Error('thumbnail size')
+ return images
 }
 
 function needGroup(name){
  if(loadedGroups.has(name))return Promise.resolve()
  if(waiting.has(name))return waiting.get(name)
- const task=fetch('../'+name+'-v'+release+'.js').then(async res=>{
-  if(!res.ok)throw Error('image index')
-  const text=await res.text()
-  installPhotos(name,JSON.parse(text.slice(text.indexOf('{'),text.lastIndexOf('}')+1)))
+ const target=members.find(m=>m.slug+'-list'===name)
+ const task=Promise.all(target.thumbnails.map(readThumbnails)).then(groups=>{
+  for(const [key,image] of groups.flat()){
+   if(key in window.mirineAssets)continue
+   Object.defineProperty(window.mirineAssets,key,{configurable:true,get(){
+    const url=URL.createObjectURL(image)
+    Object.defineProperty(window.mirineAssets,key,{value:url})
+    return url
+   }})
+  }
+  loadedGroups.add(name)
  }).finally(()=>waiting.delete(name))
  waiting.set(name,task)
  return task
@@ -1478,7 +1485,7 @@ function watchPanel(openBox,goSet,admin){
  setInterval(poll,15*60000)
 }
 
-const catalog=[...sets,...akariSets,...hinanoSets,...moekaSets,...extraSets]
+const catalog=snapshot.series
 const memberFor=i=>members[i>=1000000?i%1000:Math.floor(i/1000)]
 otherBooks()
 albumLocale.bind()
@@ -2214,7 +2221,7 @@ function enableBookNavigation(onChange){
   },()=>{
    if(id!==revision)return
    gallery.setAttribute('aria-busy','false')
-   gallery.innerHTML='<p class="loadnote">'+T("未能载入 {0}。请检查网络或上传的文件。",group+'-v'+release+'.js')+(" <button class=\"slim\">"+T("重试")+"</button></p>")
+   gallery.innerHTML='<p class="loadnote">'+T("未能载入 {0}。请检查网络或上传的文件。",member.name+' · 缩略图')+(" <button class=\"slim\">"+T("重试")+"</button></p>")
    gallery.querySelector('button').onclick=()=>loadThumbnails(id)
   })
  }

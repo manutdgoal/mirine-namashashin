@@ -17,7 +17,7 @@ root.querySelector("button")!.onclick=()=>auth.close();
 const recovery=location.hash.includes("type=recovery")||location.hash.includes("error=");
 async function init(){
  if(!supabase)throw Error();
- const response=await fetch("./classic/catalog-v1.bin");
+ const response=await fetch("./archive/catalog.bin");
  if(!response.ok||!response.body)throw Error();
  const catalog=await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
  const {data}=await supabase.auth.getSession();
