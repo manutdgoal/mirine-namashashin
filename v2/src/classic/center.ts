@@ -1,7 +1,7 @@
 import type {SupabaseClient} from '@supabase/supabase-js'
 import css from './center.css?inline'
 type Member={slug:string,name:string}
-type Row={member:Member,i:number,date:string,title:string,liked:boolean,slots:{label:string,got:boolean,local:boolean}[]}
+type Row={member:Member,i:number,date:string,title:string,liked:boolean,slots:{label:string,got:boolean,qty:number,local:boolean}[]}
 type Snapshot={members:Member[],rows:Row[],open:(id:number)=>void}
 export function installCenter(host:ShadowRoot,auth:HTMLDialogElement,db:SupabaseClient,id:string,read:()=>Snapshot|null){
  const entry=document.createElement('button')
@@ -24,8 +24,12 @@ export function installCenter(host:ShadowRoot,auth:HTMLDialogElement,db:Supabase
  <button id="save" disabled>保存</button></form></details><small role="status"></small>
  <div id="total"></div><details><summary>查看各成员收集进度</summary><div id="progress"></div></details>
  <div class="tools"><select aria-label="成员" id="member"><option value="">全部成员</option></select>
- <select aria-label="清单" id="mode"><option>我的收藏</option><option>我的持有</option><option>已集齐</option><option>收集中</option><option>缺卡清单</option><option>全部套装</option></select>
+ <select aria-label="清单" id="mode"><option>我的收藏</option><option>我的持有</option><option>已集齐</option><option>收集中</option><option>缺卡清单</option><option>全部套装</option><option>只差一款</option><option>有重复</option><option>交换候选</option></select>
  <input type="search" placeholder="搜索套装或月份" aria-label="搜索" id="query"><button id="csv">导出 CSV</button></div>
+ <div class="quick"><button data-mode="6">只差一款</button><button data-mode="7">有重复</button><button data-mode="8">交换清单</button></div>
+ <details id="draft"><summary>编辑并复制清单</summary>
+ <p>按当前筛选生成。每款留 1 张，其余列为可出。请核对求换内容，修改筛选后会重新生成。不会自动发布。</p>
+ <textarea aria-label="交换清单" rows="7"></textarea><button id="copy">复制文字</button> <span role="status" id="result"></span></details>
  <small id="note"></small><div id="rows"></div><button id="more">显示更多</button>
  <p>按图鉴全部款式计算，含待补图位置。带 * 的位置仅在本机记录。其他设备的变更请刷新后查看。</p></section>`
  const el=(s:string)=>root.querySelector<HTMLElement>(s)!
@@ -38,6 +42,29 @@ export function installCenter(host:ShadowRoot,auth:HTMLDialogElement,db:Supabase
  let data:Snapshot,filtered:Row[]=[],limit=30
  const count=(r:Row)=>r.slots.filter(s=>s.got).length
  const labels=(r:Row,got:boolean)=>r.slots.filter(s=>s.got===got).map(s=>s.label+(s.local?'*':'')).join('、')
+ const extras=(r:Row)=>r.slots.filter(s=>s.qty>1).map(s=>s.label+' ×'+(s.qty-1)).join('、')
+ const draft=root.querySelector<HTMLDetailsElement>('#draft')!,text=root.querySelector<HTMLTextAreaElement>('textarea')!
+ function compose(){
+  const lines:string[]=[]
+  for(const r of filtered){
+   const give=extras(r),want=r.slots.filter(s=>!s.got).map(s=>s.label).join('、')
+   if(!give&&!want)continue
+   lines.push([r.member.name+' · '+r.title+' '+r.date,give?'出：'+give:'',want?'求：'+want:''].filter(Boolean).join('\n'))
+  }
+  text.value=lines.join('\n\n')
+  text.placeholder='暂无可交换或缺少的款式'
+  root.querySelector<HTMLButtonElement>('#copy')!.disabled=!text.value
+  el('#result').textContent=''
+ }
+ let dirty=true
+ draft.ontoggle=()=>{if(draft.open&&dirty){compose();dirty=false}}
+ el('#copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(text.value);el('#result').textContent='已复制'}
+  catch{text.focus();text.select();el('#result').textContent='请手动复制选中文字'}
+ }
+ for(const b of root.querySelectorAll<HTMLButtonElement>('[data-mode]'))b.onclick=()=>{
+  mode.selectedIndex=Number(b.dataset.mode);limit=30;draft.open=mode.selectedIndex===8;render()
+ }
  function stats(rows:Row[]){
   const n=rows.reduce((a,r)=>a+count(r),0),total=rows.reduce((a,r)=>a+r.slots.length,0)
   return {n,total,percent:total?(100*n/total).toFixed(1)+'%':'—',complete:rows.filter(r=>count(r)===r.slots.length).length}
@@ -45,12 +72,16 @@ export function installCenter(host:ShadowRoot,auth:HTMLDialogElement,db:Supabase
  function render(){
   const rows=data.rows.filter(r=>!member.value||r.member.slug===member.value)
   const s=stats(rows)
-  el('#total').innerHTML='<b>'+s.percent+'</b> 持有 '+s.n+' / '+s.total+' 张　集齐 '+s.complete+' / '+rows.length+' 套'
+  el('#total').innerHTML='<b>'+s.percent+'</b> 持有 '+s.n+' / '+s.total+' 款　集齐 '+s.complete+' / '+rows.length+' 套　重复 '+rows.reduce((n,r)=>n+r.slots.reduce((a,x)=>a+Math.max(0,x.qty-1),0),0)+' 张'
   const i=mode.selectedIndex,q=query.value.trim().toLowerCase()
   filtered=rows.filter(r=>{
    const n=count(r),all=n===r.slots.length
-   return [r.liked,n>0,all,n>0&&!all,!all,true][i]&&(r.title+r.date+r.member.name).toLowerCase().includes(q)
+   const extra=r.slots.some(s=>s.qty>1)
+   return [r.liked,n>0,all,n>0&&!all,!all,true,n>0&&n===r.slots.length-1,extra,extra||n>0&&!all][i]&&(r.title+r.date+r.member.name).toLowerCase().includes(q)
   })
+  dirty=!draft.open
+  if(draft.open)compose()
+  for(const b of root.querySelectorAll<HTMLButtonElement>('[data-mode]'))b.setAttribute('aria-pressed',String(Number(b.dataset.mode)===i))
   const list=el('#rows')
   list.replaceChildren()
   el('#note').textContent=filtered.length?filtered.length+' 套 · 点击套装查看详情，导出包含全部筛选结果':'暂无符合条件的套装'
@@ -59,17 +90,17 @@ export function installCenter(host:ShadowRoot,auth:HTMLDialogElement,db:Supabase
    const b=document.createElement('button'),title=document.createElement('strong'),sub=document.createElement('small')
    title.textContent=(r.liked?'♥  ':'')+r.member.name+' · '+r.title
    const missing=labels(r,false)
-   sub.textContent=r.date+'　'+count(r)+' / '+r.slots.length+'　'+(missing?'缺 '+missing:'已集齐 ✓')
+   sub.textContent=r.date+'　'+count(r)+' / '+r.slots.length+'　'+(missing?'缺 '+missing:'已集齐 ✓')+(extras(r)?'　多出 '+extras(r):'')
    b.append(title,sub)
    b.onclick=()=>{dialog.close();auth.close();data.open(r.i)}
    list.append(b)
   }
   el('#more').hidden=limit>=filtered.length
  }
- for(const c of [member,mode,query])c.oninput=()=>{limit=30;render()}
- el('#more').onclick=()=>{limit+=30;render()}
+ for(const c of [member,mode,query])c.oninput=()=>{if(c===mode)draft.open=mode.selectedIndex===8;limit=30;render()}
+ el('#more').onclick=()=>{const edited=text.value;limit+=30;render();text.value=edited}
  el('#csv').onclick=()=>{
-  const lines=[['成员','发行日期','套装','已收藏','已持有','缺卡','已集齐'],...filtered.map(r=>[r.member.name,r.date,r.title,r.liked?'是':'否',labels(r,true),labels(r,false),count(r)===r.slots.length?'是':'否'])]
+  const lines=[['成员','发行日期','套装','已收藏','已持有','缺卡','已集齐','重复张数（已留一张）'],...filtered.map(r=>[r.member.name,r.date,r.title,r.liked?'是':'否',labels(r,true),labels(r,false),count(r)===r.slots.length?'是':'否',extras(r)])]
   const csv=lines.map(l=>l.map(v=>'"'+(/^[\s]*[=+@-]/.test(v)?"'":'')+v.replaceAll('"','""')+'"').join(',')).join('\r\n')
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}))
@@ -99,7 +130,7 @@ export function installCenter(host:ShadowRoot,auth:HTMLDialogElement,db:Supabase
    identity();status.textContent='个人资料已保存'
   }catch{status.textContent='保存失败，请重试'}finally{save.disabled=false}
  }
- entry.onclick=()=>{
+ function open(slug=''){
   const snap=read()
   if(!snap){entry.textContent='同步未完成，请稍后重试或刷新';return}
   data=snap
@@ -112,11 +143,15 @@ export function installCenter(host:ShadowRoot,auth:HTMLDialogElement,db:Supabase
    const s=stats(data.rows.filter(r=>r.member.slug===m.slug))
    const b=document.createElement('button'),bar=document.createElement('progress')
    bar.max=s.total||1;bar.value=s.n
-   b.textContent=m.name+'　'+s.percent+' · '+s.n+'/'+s.total+' 张'
+   b.textContent=m.name+'　'+s.percent+' · '+s.n+'/'+s.total+' 款'
    b.append(bar);b.onclick=()=>{member.value=m.slug;limit=30;render();progress.closest('details')!.open=false}
    progress.append(b)
   }
+  el('#back').textContent=auth.open?'返回账号':'返回图鉴'
+  if(slug){member.value=slug;query.value='';mode.selectedIndex=8;limit=30;draft.open=true}
   render();dialog.showModal();dialog.scrollTop=0
   if(save.disabled&&!status.textContent)void profile().catch(()=>{status.textContent='资料读取失败，请刷新后再试。'})
  }
+ entry.onclick=()=>open()
+ return open
 }

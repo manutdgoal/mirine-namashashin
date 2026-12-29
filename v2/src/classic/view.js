@@ -1936,19 +1936,25 @@ const standalone=k=>!originals.get(k)?.pic
 function localOnly(){
  return {trades:state.trades,localFav:Object.fromEntries(Object.entries(state.fav).filter(([k])=>!catalog.find(x=>x.i===+k)?.filled||!keys(byId.get(+k)).some(slot=>cloud.marks.favorites.has(cloud.byKey.get(slot))))),localGot:Object.fromEntries(Object.entries(state.got).filter(([k])=>standalone(k)||!cloud.marks.owned_photos.has(cloud.byKey.get(k))))}
 }
-async function change(x,slots,table,add,apply){
+const copies=k=>Number(state.got[k]||0)
+async function change(x,slots,table,add,apply,quantity){
+ if(table==='owned_photos'&&!add&&slots.some(k=>copies(k)>1)&&!confirm('取消持有会一并清除重复张数，确定继续？'))return
  if(busy||!synced)return
  busy=true;refreshStats()
+ if(cur===x)dlg.querySelectorAll('.copies button').forEach(b=>b.disabled=true)
  try{
-  if(who.logged&&x.filled)await cloud.change(memberFor(x.i).slug,slots,table,add)
+  if(quantity&&who.logged&&cloud.marks.owned_photos.has(cloud.byKey.get(slots[0]))){
+   await cloud.marks.setQuantity(cloud.byKey.get(slots[0]),copies(slots[0]),quantity)
+  }else if(!quantity&&who.logged&&x.filled)await cloud.change(memberFor(x.i).slug,slots,table,add)
   apply();save()
   if(dlg.open&&cur===x){
    const star=dlg.querySelector('[data-like]')
    if(star)star.outerHTML=fav(x)
    if(tab==='album')album()
   }
- }catch{
-   const alert=document.createElement('div');alert.id='classicMsg';alert.textContent='保存失败，请重试'
+ }catch(error){
+   if(dlg.open&&cur===x&&tab==='album')album()
+   const alert=document.createElement('div');alert.id='classicMsg';alert.textContent=error.message==='existing-note'?'这张已有备注，已保留原文，无法调整数量。':'保存失败，请刷新后重试'
    ;(dlg.open?dlg:document.body).append(alert);setTimeout(()=>alert.remove(),3000)
  }finally{busy=false;refreshStats()}
 }
@@ -2068,6 +2074,15 @@ const filtered=sz||qt||field('month')||field('chan')||view!='all'||mode!='any'||
 H('#subnav',`<div class="row"><span class="quiet">${{all:T("全部图鉴"),liked:T("我的收藏"),owned:T("我的コンプ")}[view]} · ${data.length} ${T("套")}<span class="coverage">　${T("·　单图")} ${data.reduce((a,x)=>a+x.filled,0)} / ${data.reduce((a,x)=>a+x.n,0)}</span></span><div class="row">${filtered?("<button class=\"quiet\" id=\"reset\">"+T("重置")+"</button>"):''}<select id="mode" aria-label="${T("收集状态")}">${opts([['any',T("全部状态")],['added',memberIndex?T("特典与其他系列"):T("本次新增")],['missing',T("未集齐")],['last',T("差一张")],['done',T("已集齐")],['photos',T("已上传图片")],['prices',T("有成交样本")],['completePics',T("单图已齐")],['check',T("还缺单图")],['noPics',T("仅有封面")]],mode)}</select></div></div>`)
 el('mode').onchange=()=>{mode=field('mode');render()}
 if(filtered)el('reset').onclick=()=>go(view)
+if(view==='owned'&&who.logged){
+ const exchange=document.createElement('button')
+ exchange.className='slim'
+ exchange.textContent=albumLocale.jp?'交換リスト':albumLocale.tag==='zh-TW'?'交換清單':'交换清单'
+ exchange.id='exchangeList'
+ exchange.disabled=!synced||busy
+ exchange.onclick=()=>openExchange?.(member.slug)
+ el('subnav').prepend(exchange)
+}
 let group=field('order')=='rare'?x=>x.live?T("待评定"):T("稀有度 {0} 星",x.rare):x=>formatMonth(x.date.slice(0,7))
 if(field('order')=='old')data.reverse();if(field('order')=='rare')data.sort((a,b)=>b.rare-a.rare)
 const groups=new Map()
@@ -2252,14 +2267,21 @@ const cards=x.labels.map((l,j)=>{
  return `<div class="slot ${got?'checked':''}">
  <button class="check" data-j="${j}" aria-pressed="${got}"><i>${got?icon('ok',18):''}</i>${T(l)}</button>
  <button aria-label="${u?T("查看"):T("存本机")}${T(l)}" class="cover" data-img="${j}">${u?(!images[k]&&!activeImages.has(u)?pendingShot(j):ref.frame&&!images[k]?framed(ref,T(l)):image(u,T(l))):icon('pic',26)+("<span>"+T("待补图")+"</span>")}${images[k]?("<span class=\"mytag\">"+T("本机")+"</span>"):''}</button>
+ <div class="copies"><button data-step="-1" data-index="${j}" aria-label="减少 ${T(l)}" ${got?'':'disabled'}>−</button><output>${copies(k)}${albumLocale.jp?'枚':'张'}</output><button data-step="1" data-index="${j}" aria-label="增加 ${T(l)}" ${copies(k)>=999?'disabled':''}>＋</button></div>
  <div class="src">${ref.credit?("<span class=\"credit\">"+T("供图 ·")+" ")+safe(ref.credit)+'</span>':ref.pic?link(ref.url,T(ref.source))+(ref.link&&ref.link!==ref.url?' '+link(ref.link,T("编号")):''):find}${ref.note?'<small>'+T(ref.note)+'</small>':''}${images[k]&&ref.pic?'<button data-see="'+j+("\">"+T("看参考")+"</button>"):''}</div>
  <button class="offer ${ref.pic?'upgrade':''}" data-offer="${k}">${ref.pic?T("提交更高清版本"):T("投稿补图")}</button>${who.admin?'<button class="past" data-action="history:'+k+("\">"+T("版本记录")+"</button>"):''}<div class="slotfoot"><button data-add="${j}">${icon('up',15)}${images[k]?T("更换"):T("存本机")}</button>${images[k]?`<button data-del="${j}">${T("删除")}</button>`:''}</div></div>`
 }).join('')
 H('#pane',`<div class="row albumtop"><b>${T("参考单图")} ${x.filled} / ${x.n}</b><button class="slim" id="bulk">${n===x.n?T("取消整套标记"):T("标记整套拥有")}</button></div>
 <div class="smallbar"><span class="${n==x.n?'yes':'accent'}">${T("我的进度")}　${n} / ${x.n}　${n===x.n?T("已集齐 · コンプ"):T("还差 {0} 张",x.n-n)}</span><span>${T("点图放大，勾选已拥有的款式")}</span></div>
 <div class="slots cols${x.n}">${cards}</div><p class="quiet">${x.n==3&&x.i%1000!=88?T("ヨリ 为近景，チュウ 为中景，ヒキ 为全身。"):x.n==4?T("按版本逐张登记。"):x.n==1?T("持有这一张即集齐。"):T("分组与序号用于个人整理。")} ${T("图片来自商品样图和实物照，部分为合照分图。点击来源可核对原页。")}</p><p class="quiet">${T("「存本机」仅留在此浏览器并勾选拥有。选择「投稿补图」或「提交更高清版本」并提交审核后，站长才会收到照片。")}${err?(" "+T("本地存储受限，刷新后进度可能丢失。")):''}</p><p class="quiet note" role="status" id="message"></p>`)
-el('bulk').onclick=()=>{change(x,kk,'owned_photos',n!==x.n,()=>kk.forEach(k=>state.got[k]=n!==x.n))}
-el('pane').onclick=e=>{let t=e.target.closest('button');if(!t)return;let {j,img,add,del,see}=t.dataset;if(see!=null)return zoom(x.shots[see].pic,+see);if(j!=null){const add=!state.got[kk[j]];change(x,[kk[j]],'owned_photos',add,()=>state.got[kk[j]]=add)}
+el('bulk').onclick=()=>{change(x,kk,'owned_photos',n!==x.n,()=>kk.forEach(k=>state.got[k]=n===x.n?0:copies(k)||1))}
+el('pane').onclick=e=>{let t=e.target.closest('button');if(!t)return;if(t.dataset.step){
+ const k=kk[+t.dataset.index],old=copies(k),next=old+Number(t.dataset.step)
+ if(next<0||next>999)return
+ if(!synced||busy)return notice('同步中，请稍候')
+ return change(x,[k],'owned_photos',next>0,()=>state.got[k]=next,old&&next)
+}
+let {j,img,add,del,see}=t.dataset;if(see!=null)return zoom(x.shots[see].pic,+see);if(j!=null){const add=!state.got[kk[j]];change(x,[kk[j]],'owned_photos',add,()=>state.got[kk[j]]=add)}
 if(img!=null&&images[kk[img]])return zoom(images[kk[img]])
 if(img!=null&&failed.has(+img))return loadShot(x,+img)
 if(img!=null&&x.shots[img].pic)return zoom(x.shots[img].pic,+img)
@@ -2277,9 +2299,9 @@ if(images[k])URL.revokeObjectURL(images[k]);if(f){images[k]=URL.createObjectURL(
 const item=catalog.find(x=>x.i===Number(k.split('-')[0]))
 if(who.logged&&item&&!standalone(k)){
  if(!synced||busy)throw Error('图片已保存在本机，请稍后手动勾选拥有。')
- await change(item,[k],'owned_photos',true,()=>{state.got[k]=true})
+ await change(item,[k],'owned_photos',true,()=>{state.got[k] ||= 1})
  if(!state.got[k])throw Error('图片已保存在本机，拥有标记未同步。')
-}else state.got[k]=true}else delete images[k]
+}else state.got[k] ||= 1}else delete images[k]
 save();if(dlg.open&&cur&&tab=='album'){album();notice(f?T("图片已保存在本机。"):T("已删除本机图片。"))}
 }catch(e){notice(e.message||T("无法读取该图片。"))}
 }
@@ -2507,6 +2529,7 @@ el('frontCredits').onclick=el('credits').onclick=credits
 el('contribute').onclick=()=>pick()
 function refreshLanguageUI(){refreshStats()}
 function refreshStats(){
+ if(el('exchangeList'))el('exchangeList').disabled=!synced||busy
  const books=new Map(members.map(m=>[m,[]]))
  for(const x of catalog)books.get(memberFor(x.i))?.push(x)
  for(const [book,list] of books){const id=book.id+'Stats'
@@ -2519,7 +2542,7 @@ function refreshStats(){
  el('quickView').href='?view=compact&member='+member.slug
 }
 refreshStats()
-center?.(()=>!synced||busy?null:{members,open:show,rows:catalog.map(x=>({member:memberFor(x.i),i:x.i,date:x.date,title:T(x.name),liked:!!state.fav[x.i],slots:x.labels.map((l,j)=>({label:T(l),got:!!state.got[x.i+"-"+j],local:!x.shots[j]?.pic}))}))})
+const openExchange=center?.(()=>!synced||busy?null:{members,open:show,rows:catalog.map(x=>({member:memberFor(x.i),i:x.i,date:x.date,title:T(x.name),liked:!!state.fav[x.i],slots:x.labels.map((l,j)=>({label:T(l),got:!!state.got[x.i+"-"+j],qty:copies(x.i+"-"+j),local:!x.shots[j]?.pic||(!!state.got[x.i+"-"+j]&&!cloud.marks.owned_photos.has(cloud.byKey.get(x.i+"-"+j)))}))}))})
 if(location.hash==='#account')profile()
 sync.then(([feed])=>{
  const initial=catalog.length
@@ -2561,7 +2584,7 @@ enableBookNavigation(refreshStats)
 if(who.logged)cloud.read().then(()=>{
  for(const [key,id] of cloud.byKey){
    if(cloud.marks.favorites.has(id))state.fav[key.split('-')[0]]=true
-   if(cloud.marks.owned_photos.has(id))state.got[key]=true
+   if(cloud.marks.owned_photos.has(id))state.got[key]=cloud.marks.quantity(id)
  }
  synced=true;refreshStats();render();if(dlg.open&&cur&&tab==='album')album()
 }).catch(()=>{syncError=true;refreshStats()})

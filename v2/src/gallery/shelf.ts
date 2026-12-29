@@ -102,6 +102,7 @@ export async function catalog(client:SupabaseClient){
    const b=button(active?off:label,async()=>{
     if(!c.user){el("#login").click();return}
     if(!c.ready||c!==collection||c.pending.has(table))return;
+    if(active&&table==="owned_photos"&&ids.some(id=>c.quantity(id)>1)&&!confirm("取消持有会一并清除重复张数，确定继续？"))return;
     b.disabled=true;
     try{
      await c.change(table,ids,!active);

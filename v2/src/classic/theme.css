@@ -971,3 +971,8 @@ body.memberpage:has(#rio[aria-current])  {--fan-a:#ffe7f4;--fan-b:#ffecd9} /* é•
 #classicMsg{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:1000;background:#45335b;color:white;border-radius:22px;padding:9px 18px}
 .slot .cover .phasePlaceholder{display:grid;place-items:center;position:absolute;inset:0;padding:8px;text-align:center;color:#706180;background:linear-gradient(130deg,#f9f6fc,#eee8f8,#f8f6fc);font-size:13px}
 .slot .cover .phasePlaceholder.retry{color:#62418d;text-decoration:underline;background:#f6f1fd}
+
+.slot .copies{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;background:#f6f2fa;border-radius:12px;margin:8px 0 2px;color:#613887;font:600 14px system-ui;text-align:center}
+.slot .copies button{padding:0;min-width:0;min-height:42px;background:none;border:0;color:inherit;font-size:19px}
+.slot .copies button:disabled{opacity:.32}
+.slot .copies output{font-variant-numeric:tabular-nums}
