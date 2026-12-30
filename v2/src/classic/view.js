@@ -1,8 +1,15 @@
+import {manage} from "./manage"
 import {connectGallery} from "../auth/dashboard"
 import {readStatic} from './resilient'
 import {shuffledRound,unpackThumbnails,searchIndex} from './catalogTools'
 import {ui} from "../lib/ui"
 export function start(hub,snapshot,cloud,profile,center){
+const patches=snapshot.changes
+const applyChanges=rows=>rows.filter(x=>!patches.get(x.i)?.hidden).map(x=>{
+ const patch=patches.get(x.i)
+ return patch?{...x,name:patch.name,date:patch.date}:x
+})
+snapshot.series=applyChanges(snapshot.series)
 const {members}=snapshot,sets=snapshot.series.filter(x=>x.i<1000);
 // Keys are the canonical text in the original edition. Never translate data used as IDs,
 // member names, query terms for Japanese marketplaces, credits or submission content.
@@ -1402,6 +1409,7 @@ document.addEventListener('error',e=>{
 function insertLive(data){
  if(!Array.isArray(data?.releases)||!Array.isArray(data?.status))return
  watchData=hub.releases.merge(data)
+ watchData.releases=applyChanges(watchData.releases)
  for(const r of watchData.releases){
   const m=memberFor(r.i)
   if(!Number.isSafeInteger(r.i)||r.i<1000000||!m||r.slug!==m.slug||catalog.some(x=>x.i===r.i)||!liveSource(r)||!/^20\d\d-\d\d-\d\d$/.test(r.date)||!r.name||/[<>"'&]/.test(r.name)||![1,2,3,4,5,6,8].includes(r.n))continue
@@ -1503,7 +1511,7 @@ function watchPanel(openBox,goSet,admin){
    watchData.status=d.status
    watchOffline=false
    try{localStorage.setItem(feedCache,JSON.stringify(d))}catch{}
-   hasUpdate=hasUpdate||d.releases.some(v=>!hub.releases.reviewed(v)&&memberFor(v.i)&&!catalog.some(x=>x.i===v.i))
+   hasUpdate=hasUpdate||d.releases.some(v=>!patches.get(v.i)?.hidden&&!hub.releases.reviewed(v)&&memberFor(v.i)&&!catalog.some(x=>x.i===v.i))
    showStatus()
    if(hasUpdate||photoUpdate)for(const btn of document.querySelectorAll('.watchBtn')){
 
@@ -2033,6 +2041,7 @@ H('#chan',opts([['',T("全部渠道")],...[...new Set(sets.map(x=>x.cat))].map(v
  refreshArt()
 }
 function thumbnail(x){
+ if(!x)return ""
  return x.cover&&!/^(?:blob:|https?:|data:|\/)/.test(x.cover)?'tn/'+x.i+'.webp':x.cover
 }
 function refreshArt(){
@@ -2563,6 +2572,7 @@ sync.then(([feed])=>{
  const added=catalog.slice(initial)
  for(const x of added){prep(x);byId.set(x.i,x)}
  const newShots=[]
+ hub.records=hub.records.filter(r=>!patches.get(+r.slot.split("-")[0])?.hidden)
  for(const {slot,credit} of hub.records){
   const [i,j]=slot.split('-').map(Number),x=byId.get(i)
   if(!x?.shots[j])continue
@@ -2584,7 +2594,7 @@ sync.then(([feed])=>{
  loadingHub=false
  if(el('loadingHub'))modal.close()
  for(const id of ['frontCredits','credits','contribute'])el(id).disabled=false
- nativeHub=hub.ready?hub.mount(modal,submissionChoices,titleOf,profile,show,body=>hub.releases.draw(body,watchData,members,catalog.filter(x=>!x.live||x.approved))):null
+ nativeHub=hub.ready?hub.mount(modal,submissionChoices,titleOf,profile,show,body=>hub.releases.draw(body,watchData,members,catalog.filter(x=>!x.live||x.approved)),body=>manage(body,hub.client,members,member.slug)):null
  if(nativeHub)connectGallery({...nativeHub,gaps:()=>{
   const groups=new Map(members.map(m=>[m,{name:m.name,rows:[]}]))
   for(const x of catalog.filter(x=>!x.live||x.approved).sort((a,b)=>b.date.localeCompare(a.date))){

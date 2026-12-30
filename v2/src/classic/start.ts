@@ -1,3 +1,4 @@
+import {changes} from "./manage"
 import {readStatic} from './resilient'
 import {ui} from "../lib/ui"
 import {Community} from "./community";
@@ -21,12 +22,14 @@ root.querySelector("button")!.onclick=()=>auth.close();
 const recovery=location.hash.includes("type=recovery")||location.hash.includes("error=");
 async function init(){
  if(!supabase)throw Error();
+ const pending=changes(supabase)
  const catalog=await readStatic("./archive/catalog.bin",async response=>{
   if(!response.body)throw Error()
   const parsed=await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json()
   if(!parsed?.members?.length||!parsed.series?.length)throw Error()
   return parsed
  })
+ catalog.changes=await pending
  const {data}=await supabase.auth.getSession();
  const id=data.session?.user.id||"";
  app.outerHTML=markup;

@@ -23,6 +23,7 @@ export class Community{
  admin=false
  releases:Releases
  constructor(private db:SupabaseClient,private uid:string){this.releases=new Releases(db)}
+ get client(){return this.db}
  async init(){
   try{
    const pages:Publication[]=[]
@@ -35,7 +36,7 @@ export class Community{
    this.records=pages;this.ready=true
   }catch{return}
  }
- mount(box:HTMLDialogElement,choices:(key:string)=>{name:string,rows:Choice[]},title:(key:string)=>string,login:()=>void,open:(i:number)=>void,newItems:(body:HTMLElement)=>void){
+ mount(box:HTMLDialogElement,choices:(key:string)=>{name:string,rows:Choice[]},title:(key:string)=>string,login:()=>void,open:(i:number)=>void,newItems:(body:HTMLElement)=>void,manage:(body:HTMLElement)=>void){
   const bucket=this.db.storage.from('mirine-community')
   const get=<E extends HTMLElement=HTMLElement>(s:string)=>box.querySelector<E>(s)!
   let preview='',version=0
@@ -193,6 +194,6 @@ export class Community{
   if(this.uid)void this.db.rpc('is_admin').then(({data})=>{
    if(data===true){this.admin=true;const b=document.getElementById('review')!;b.hidden=false;b.onclick=()=>history(true)}
   })
-  return {offer,credits,review:()=>history(true),past:()=>history(true,true),news:()=>newItems(panel(ui("新品审核")))}
+  return {offer,credits,manage:()=>manage(panel(ui("套装管理"))),review:()=>history(true),past:()=>history(true,true),news:()=>newItems(panel(ui("新品审核")))}
  }
 }

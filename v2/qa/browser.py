@@ -9,6 +9,7 @@ photo = dict(id="p",catalog_code="mirine-000-0",photo_assets=[])
 sample = Path("public/pilot/0-original.webp")
 favorites, tickets, reviews, errors, uploads = [], [], [], [], []
 admin = False
+patches=[]
 
 def mock(route):
     req = route.request
@@ -26,6 +27,14 @@ def mock(route):
         data = user
     elif "/user_roles?" in url:
         data = [dict(role="admin" if admin else "member")]
+    elif "/rpc/mirine_manage_list" in url:
+        data=[dict(idx=0,label="ダリア",released="2026-12-19",quantity=3,rev=0)]
+    elif "/rpc/mirine_manage_series" in url:
+        change=req.post_data_json
+        patches.append(dict(i=change["idx"],name=change["label"],date=change["released"],hidden=False))
+        data=1
+    elif "/rpc/mirine_catalog_changes" in url:
+        data=patches
     elif "/rpc/is_admin" in url:
         data = admin
     elif "/photos?" in url:
@@ -117,7 +126,7 @@ with sync_playwright() as p:
         expect(L("#cloudProfile h2")).to_have_text(title)
         page.set_viewport_size({"width":375,"height":812})
         L(".role summary").first.click()
-        expect(L(".ops button")).to_have_count(4)
+        expect(L(".ops button")).to_have_count(5)
         expect(L(".ops button").first).to_have_text({"ja":"審査","zh-TW":"審核台","zh-CN":"审核台"}[lang])
         assert L("#cloudProfile").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
         if lang=="zh-CN":
@@ -125,6 +134,15 @@ with sync_playwright() as p:
             L(".gap button").first.click()
             expect(hub.locator("input[type=radio]")).to_have_count(1)
         page.keyboard.press("Escape")
+    L("#account").first.click()
+    L(".ops button").last.click()
+    hub.locator(".seriesEdit summary").first.click()
+    hub.locator(".seriesEdit input").first.fill("Revised")
+    page.once("dialog",lambda d:d.accept())
+    hub.get_by_text("保存修正",exact=True).click()
+    hub.get_by_text("刷新图鉴",exact=True).click()
+    expect(L('#gallery [data-open="0"]').first).to_contain_text("Revised")
+    print("PASS mobile editor and updated static catalog")
     assert not errors,errors
     print("PASS review, plain-text attribution and language switching")
     browser.close()
