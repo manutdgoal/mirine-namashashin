@@ -7,7 +7,7 @@ const db=new PGlite({extensions:{pgcrypto}})
 const run=sql=>db.exec(sql)
 const one=async sql=>Object.values((await db.query(sql)).rows[0])[0]
 try{
- await run(`create role authenticated; create role anon;
+ await run(`create role service_role bypassrls;create role authenticated; create role anon;
  create schema auth;create schema storage;
  grant usage on schema auth,storage to anon,authenticated;
  create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}');
@@ -131,6 +131,17 @@ try{
  await upload(a+'/'+randomUUID()+'.webp')
  await run('reset role')
  console.log('PASS contributor privacy, storage and submit pause, conflict, manual and automatic recovery')
+ await run("set role service_role;insert into mirine_backup_health(task) values('db'),('images')")
+ await asUser(a)
+ assert.equal(await one('select count(*)::int from mirine_backup_health'),0)
+ await assert.rejects(run("update mirine_backup_health set reported_at=now()"),/permission denied/)
+ await asUser('')
+ await assert.rejects(one('select * from mirine_backup_health'),/permission denied/)
+ await asUser(admin)
+ assert.equal(await one('select count(*)::int from mirine_backup_health'),2)
+ await assert.rejects(run('delete from mirine_backup_health'),/permission denied/)
+ await run('reset role')
+ console.log('PASS admin-only monitoring and server-only status writes')
  const snapshot=await db.dumpDataDir('none')
  const restored=new PGlite({extensions:{pgcrypto},loadDataDir:snapshot})
  try {

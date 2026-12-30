@@ -1,3 +1,4 @@
+import {monitor} from "./health"
 import type {SupabaseClient} from '@supabase/supabase-js'
 import {ui} from '../lib/ui'
 
@@ -46,6 +47,7 @@ export function dashboard(details:HTMLDetailsElement,client:SupabaseClient){
    const refresh=add(body,'button',ui('刷新统计')+' · '+new Date().toTimeString().slice(0,5))
    refresh.className='link'
    refresh.onclick=draw
+   void monitor(body,client)
    const tools=add(body,'section')
    function render(){
     const api=gallery

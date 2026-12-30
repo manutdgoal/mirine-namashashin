@@ -25,3 +25,8 @@
 .role details details{border-top:1px solid #ded6eb;padding:7px 0}
 .role .gap section{max-height:230px;overflow:auto}
 #account .gap button{background:white;color:#583879;text-align:left;line-height:1.5;margin:3px 0;padding:10px}
+.role .monitor article{display:grid;grid-template-columns:1fr auto;gap:3px 6px;padding:6px 0;border-bottom:1px solid #e2d9ec}
+.role .monitor small{display:block;grid-column:1/-1;color:#6b6078;line-height:1.5}
+.role .monitor a{color:#584079;font-weight:600}
+.role .monitor .attention{color:#953c25}
+.role .monitor summary.attention{padding:5px 10px;background:#ffede2;border-radius:9px}

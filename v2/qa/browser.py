@@ -20,7 +20,11 @@ def mock(route):
     if req.method=="HEAD":
         return route.fulfill(headers={"Content-Range":"0-0/17","Access-Control-Expose-Headers":"Content-Range"})
     data = []
-    if "/auth/v1/signup" in url:
+    if "api.github.com/repos/" in url:
+        data={"workflow_runs":[dict(status="completed",conclusion="failure",updated_at="2026-12-10T00:00:00Z")]}
+    elif "/mirine_backup_health?" in url:
+        data=[]
+    elif "/auth/v1/signup" in url:
         data = user
     elif "/auth/v1/token" in url:
         data = dict(user=user,access_token="fixture",token_type="bearer",refresh_token="fixture",expires_in=3600)
@@ -123,6 +127,13 @@ with sync_playwright() as p:
     L(".role summary").first.click()
     expect(L(".metrics strong")).to_have_count(6)
     expect(L(".metrics strong").first).to_have_text("17")
+    expect(L(".monitor summary")).to_contain_text("需关注")
+    L(".monitor summary").click()
+    expect(L(".monitor article")).to_have_count(10)
+    expect(L(".monitor")).to_contain_text("存在失败")
+    expect(L(".monitor")).to_contain_text("暂无备份记录")
+    L(".monitor summary").click()
+    print("PASS admin alert, ten monitored tasks and missing backup state")
     L(".ops button").first.click()
     expect(hub.locator("article")).to_contain_text("Fixture <b>test</b>")
     assert not hub.locator("article b").count()
