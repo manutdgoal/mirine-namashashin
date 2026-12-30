@@ -71,7 +71,7 @@ export function manage(box:HTMLElement,db:SupabaseClient,people:Person[],initial
     const detail=edit?'\n→ '+label+' · '+date.value:'\n'+ui('图片、收藏和持有记录都会保留。')
     if(!confirm(action+'？\n'+person.selectedOptions[0].text+' · '+row.label+' · '+(row.released||'—')+detail))return
     busy=true
-    const controls=box.querySelectorAll<HTMLInputElement>('button,input,select')
+    const controls=box.querySelectorAll<HTMLInputElement>('button:enabled,input:enabled,select:enabled')
     controls.forEach(el=>el.disabled=true)
     msg.textContent=ui('读取中…')
     try{

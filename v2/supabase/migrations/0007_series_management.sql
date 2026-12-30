@@ -68,6 +68,15 @@ grant execute on function public.mirine_manage_series(integer,integer,text,text,
 drop policy if exists "require visible series" on public.photos;
 create policy "require visible series" on public.photos as restrictive for select to anon,authenticated
  using (series_id is null or exists(select 1 from public.photo_series s where s.id=series_id and s.status='published'));
+create or replace function public.mirine_publications()
+returns table(slot text,credit text,author text) language sql stable security definer set search_path='' as $$
+ select r.payload->>'key',r.payload->>'credit',min(r.id::text) over(partition by r.user_id)
+ from public.submissions r join public.photos p on p.id=r.photo_id join public.photo_assets a on a.photo_id=p.id
+ join public.photo_series s on s.id=p.series_id and s.status='published'
+ where r.status='approved' and r.payload->>'v'='4' and p.status='published' and a.variant='original'
+ and a.storage_bucket='mirine-community' and a.object_path='approved/'||r.id||'-'||a.sha256||'.webp'
+ order by r.reviewed_at desc,r.id
+$$;
 notify pgrst,'reload schema';
 commit;
 select 'Mirine Phase 9B ready' as result;

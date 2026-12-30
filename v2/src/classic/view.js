@@ -7,7 +7,7 @@ export function start(hub,snapshot,cloud,profile,center){
 const patches=snapshot.changes
 const applyChanges=rows=>rows.filter(x=>!patches.get(x.i)?.hidden).map(x=>{
  const patch=patches.get(x.i)
- return patch?{...x,name:patch.name,date:patch.date}:x
+ return patch?{...x,short:x.name===patch.name?x.short:undefined,name:patch.name,date:patch.date}:x
 })
 snapshot.series=applyChanges(snapshot.series)
 const {members}=snapshot,sets=snapshot.series.filter(x=>x.i<1000);

@@ -82,6 +82,7 @@ try{
  assert.equal(await one("select rev from mirine_manage_list('mirine','New',true,0)"),2)
  await asUser('')
  assert.equal(await one("select count(*)::int from photos"),0)
+ assert.equal(await one("select count(*)::int from mirine_publications()"),0)
  assert.equal(await one("select mirine_catalog_changes()->0->>'hidden'"),'true')
  await assert.rejects(edit(2,'restore'),/permission denied/)
  await asUser(admin)
