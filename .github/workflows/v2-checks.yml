@@ -1,0 +1,35 @@
+name: V2 isolated checks
+on:
+  push:
+    branches: [v2-foundation]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: live
+          sparse-checkout: |
+            v2/archive
+            v2/pilot
+            v2/classic
+            v2/feed
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - working-directory: v2
+        run: |
+          mkdir -p public
+          cp -r ../live/v2/{archive,pilot,classic,feed} public/
+          npm ci
+          npm ci --prefix qa
+          pip install playwright
+          CHROMIUM_PATH=$(which google-chrome) bash qa/check.sh

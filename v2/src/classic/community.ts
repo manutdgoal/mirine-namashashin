@@ -193,6 +193,6 @@ export class Community{
   if(this.uid)void this.db.rpc('is_admin').then(({data})=>{
    if(data===true){this.admin=true;const b=document.getElementById('review')!;b.hidden=false;b.onclick=()=>history(true)}
   })
-  return {offer,credits,review:()=>history(true)}
+  return {offer,credits,review:()=>history(true),past:()=>history(true,true),news:()=>newItems(panel(ui("新品审核")))}
  }
 }

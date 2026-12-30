@@ -15,6 +15,8 @@ def mock(route):
     url = req.url
     if url.startswith("http://127.0.0.1:4180/"):
         return route.continue_()
+    if req.method=="HEAD":
+        return route.fulfill(headers={"Content-Range":"0-0/17","Access-Control-Expose-Headers":"Content-Range"})
     data = []
     if "/auth/v1/signup" in url:
         data = user
@@ -93,7 +95,12 @@ with sync_playwright() as p:
     admin=True
     page.set_viewport_size({"width":1366,"height":900})
     page.reload()
-    L("#review").click()
+    L("#review").wait_for()
+    L("#account").first.click()
+    L(".role summary").first.click()
+    expect(L(".metrics strong")).to_have_count(6)
+    expect(L(".metrics strong").first).to_have_text("17")
+    L(".ops button").first.click()
     expect(hub.locator("article")).to_contain_text("Fixture <b>test</b>")
     assert not hub.locator("article b").count()
     hub.get_by_text("查看并审核",exact=True).click()
@@ -108,6 +115,15 @@ with sync_playwright() as p:
         L(".langChoice:visible").first.select_option(lang)
         L("#account").first.click()
         expect(L("#cloudProfile h2")).to_have_text(title)
+        page.set_viewport_size({"width":375,"height":812})
+        L(".role summary").first.click()
+        expect(L(".ops button")).to_have_count(4)
+        expect(L(".ops button").first).to_have_text({"ja":"審査","zh-TW":"審核台","zh-CN":"审核台"}[lang])
+        assert L("#cloudProfile").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+        if lang=="zh-CN":
+            L(".gap summary").first.click()
+            L(".gap button").first.click()
+            expect(hub.locator("input[type=radio]")).to_have_count(1)
         page.keyboard.press("Escape")
     assert not errors,errors
     print("PASS review, plain-text attribution and language switching")

@@ -1,3 +1,4 @@
+import {connectGallery} from "../auth/dashboard"
 import {readStatic} from './resilient'
 import {shuffledRound,unpackThumbnails,searchIndex} from './catalogTools'
 import {ui} from "../lib/ui"
@@ -2584,6 +2585,18 @@ sync.then(([feed])=>{
  if(el('loadingHub'))modal.close()
  for(const id of ['frontCredits','credits','contribute'])el(id).disabled=false
  nativeHub=hub.ready?hub.mount(modal,submissionChoices,titleOf,profile,show,body=>hub.releases.draw(body,watchData,members,catalog.filter(x=>!x.live||x.approved))):null
+ if(nativeHub)connectGallery({...nativeHub,gaps:()=>{
+  const groups=new Map(members.map(m=>[m,{name:m.name,rows:[]}]))
+  for(const x of catalog.filter(x=>!x.live||x.approved).sort((a,b)=>b.date.localeCompare(a.date))){
+   const group=groups.get(memberFor(x.i))
+   if(!group)continue
+   for(const key of keys(x).filter(standalone)){
+    const pose=x.labels[Number(key.split('-')[1])]
+    group.rows.push({key,title:x.date+' · '+T(x.name)+' · '+T(pose)})
+   }
+  }
+  return [...groups.values()]
+ }})
  watchPanel(popup,show,null)
  const route=location.hash.slice(1)
  if(added.some(x=>route==='set-'+x.i))routeHash()
