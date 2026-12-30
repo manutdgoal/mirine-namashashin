@@ -1,0 +1,27 @@
+name: V2 live guest acceptance
+on:
+  workflow_dispatch:
+  push:
+    branches: [v2-foundation]
+    paths: ['v2/qa/live.py','.github/workflows/acceptance.yml']
+permissions:
+  contents: read
+jobs:
+  production:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            v2/qa
+            v2/ops
+            v2/.env.production
+          sparse-checkout-cone-mode: false
+      - run: pip install playwright
+      - working-directory: v2
+        run: CHROMIUM_PATH=$(which google-chrome) python -u qa/live.py
+      - if: always()
+        working-directory: v2
+        run: python ops/health.py
