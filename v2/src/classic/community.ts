@@ -1,3 +1,4 @@
+import {contributors,localDate} from "./contributors"
 import {quality} from "./quality"
 import {ui} from "../lib/ui"
 import {Releases} from './releases'
@@ -6,7 +7,7 @@ import {digest} from '../gallery/archive'
 import './community.css'
 type Publication={slot:string,credit:string,author:string}
 type Choice={key:string,title:string,series:string,pose:string,date:string,missing:boolean}
-type Ticket={id:string,asset_path:string,payload:{key:string,credit:string,description:string},status:string,reviewer_note:string,created_at:string}
+type Ticket={user_id?:string,id:string,asset_path:string,payload:{key:string,credit:string,description:string},status:string,reviewer_note:string,created_at:string}
 const states=():Record<string,string>=>({pending:ui("待审核"),approved:ui("已通过"),rejected:ui("已驳回"),needs_changes:ui("请修改")})
 async function encode(file:Blob){
  if(file.size>15728640||!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error(ui("请选择 15 MB 以内的 JPG、PNG 或 WebP"))
@@ -115,21 +116,26 @@ export class Community{
     const input={idx,pos,credit:credit.value.trim(),description:desc.value,path:this.uid+'/'+crypto.randomUUID()+'.webp'}
     submit.disabled=true;status.textContent=ui("正在处理照片…")
     try{
-     const blob=await encode(file.files![0])
+     const original=file.files![0]
+     const pause=await this.db.rpc('mirine_pause_until').abortSignal(AbortSignal.timeout(5000))
+     if(v!==version)return
+     if(typeof pause.data==='string')throw Error(ui('已暂停投稿')+' · '+ui('自动恢复时间')+' '+localDate(pause.data))
+     const blob=await encode(original)
      if(v!==version)return
      const up=await bucket.upload(input.path,blob)
      if(up.error)throw Error(ui("上传失败，请检查网络或投稿额度（每天最多 20 张）。"))
      const {error}=await this.db.rpc('mirine_submit',input)
-     if(error)throw Error(error.message.includes('already pending')?ui("该位置已有待审投稿。"):ui("提交未确认，请先检查我的投稿。"))
+     if(error)throw Error(error.message.includes('submission paused')?ui('已暂停投稿'):error.message.includes('already pending')?ui("该位置已有待审投稿。"):ui("提交未确认，请先检查我的投稿。"))
      if(v===version){const done=panel(ui("已提交审核"));line(done,ui("通过后图片与署名会在图鉴公开。"));button(done,ui("查看我的投稿"),()=>history(false))}
     }catch(e){status.textContent=e instanceof Error?e.message:ui("提交失败")}finally{submit.disabled=false}
    }
   }
+  const peoplePanel=(id='')=>contributors(panel(ui('用户管理')),this.db,title,states(),id)
   const history=async(review:boolean,past=false,page=0)=>{
    if(!requireUser())return
    const body=panel(review?past?ui("审核历史"):ui("待审核投稿"):ui("我的投稿")),v=version
    body.textContent=ui("读取中…")
-   let q=this.db.from('submissions').select('id,asset_path,payload,status,reviewer_note,created_at').eq('payload->>v','4')
+   let q=this.db.from('submissions').select('id,user_id,asset_path,payload,status,reviewer_note,created_at').eq('payload->>v','4')
    if(!review)q=q.eq('user_id',this.uid)
    else q=past?q.neq('status','pending'):q.eq('status','pending')
    const {data,error}=await q.order('created_at',{ascending:false}).range(page*15,page*15+15)
@@ -142,6 +148,7 @@ export class Community{
     if(r.payload.description)line(item,r.payload.description)
     if(r.reviewer_note)line(item,ui("审核意见：")+r.reviewer_note)
     if(!review&&['needs_changes','rejected'].includes(r.status))button(item,ui("修改后重新投稿"),()=>offer(r.payload.key,r))
+    if(review&&r.user_id)button(item,ui('查看投稿人'),()=>peoplePanel(r.user_id))
     if(review&&!past)button(item,ui("查看并审核"),()=>inspect(r))
    }
    if(page)button(body,ui("上一页"),()=>history(review,past,page-1))
@@ -195,6 +202,6 @@ export class Community{
   if(this.uid)void this.db.rpc('is_admin').then(({data})=>{
    if(data===true){this.admin=true;const b=document.getElementById('review')!;b.hidden=false;b.onclick=()=>history(true)}
   })
-  return {offer,credits,quality:()=>quality(panel(ui("图片检查")),this.db,people,title,offer),manage:()=>manage(panel(ui("套装管理"))),review:()=>history(true),past:()=>history(true,true),news:()=>newItems(panel(ui("新品审核")))}
+  return {offer,credits,people:()=>peoplePanel(),quality:()=>quality(panel(ui("图片检查")),this.db,people,title,offer),manage:()=>manage(panel(ui("套装管理"))),review:()=>history(true),past:()=>history(true,true),news:()=>newItems(panel(ui("新品审核")))}
  }
 }

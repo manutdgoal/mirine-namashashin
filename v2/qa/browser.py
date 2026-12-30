@@ -10,6 +10,7 @@ sample = Path("public/pilot/0-original.webp")
 favorites, tickets, reviews, errors, uploads = [], [], [], [], []
 admin = False
 patches=[]
+actions=[]
 
 def mock(route):
     req = route.request
@@ -27,6 +28,13 @@ def mock(route):
         data = user
     elif "/user_roles?" in url:
         data = [dict(role="admin" if admin else "member")]
+    elif "/rpc/mirine_contributors" in url:
+        data=[dict(id="12345678-0000-4000-8000-000000000002",display_name="Fan <b>test</b>",kind="member",
+            created_at="2026-12-12T00:00:00Z",rev=len(actions),deadline="2027-01-01T00:00:00Z" if len(actions)==1 else None,
+            stats=dict(total=1,approved=1),recent=[dict(slot="0-0",credit="Example",status="approved",created_at="2026-12-20")])]
+    elif "/rpc/mirine_set_pause" in url:
+        actions.append(req.post_data_json)
+        data=len(actions)
     elif "/rpc/mirine_manage_list" in url:
         data=[dict(idx=0,label="ダリア",released="2026-12-19",quantity=3,rev=0)]
     elif "/rpc/mirine_manage_series" in url:
@@ -132,7 +140,7 @@ with sync_playwright() as p:
         expect(L("#cloudProfile h2")).to_have_text(title)
         page.set_viewport_size({"width":375,"height":812})
         L(".role summary").first.click()
-        expect(L(".ops button")).to_have_count(6)
+        expect(L(".ops button")).to_have_count(7)
         expect(L(".ops button").first).to_have_text({"ja":"審査","zh-TW":"審核台","zh-CN":"审核台"}[lang])
         assert L("#cloudProfile").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
         if lang=="zh-CN":
@@ -153,6 +161,23 @@ with sync_playwright() as p:
     page.keyboard.press("Escape")
     L("#account").first.click()
     print("PASS duplicate review, mobile size, on-demand integrity and targeted replacement")
+    L(".ops button").nth(5).click()
+    for i,days in enumerate([7,0]):
+        row=hub.locator(".personRow")
+        expect(row.locator("summary").first).to_contain_text("Fan <b>test</b>")
+        assert row.locator("summary b").count()==0
+        row.locator("summary").first.click()
+        row.locator("summary").last.click()
+        if days:row.locator("select").select_option("7")
+        row.locator("textarea").fill("Test action")
+        assert hub.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+        page.once("dialog",lambda d:d.accept())
+        row.locator("button").click()
+        expect(hub.locator("main>p")).to_contain_text("✓")
+        assert actions[i]["expected"]==i and actions[i]["days"]==days
+    page.keyboard.press("Escape")
+    L("#account").first.click()
+    print("PASS mobile contributor pause and restoration")
     L(".ops button").last.click()
     hub.locator(".seriesEdit summary").first.click()
     hub.locator(".seriesEdit input").first.fill("Revised")

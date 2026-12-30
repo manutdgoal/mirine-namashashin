@@ -50,3 +50,12 @@
 .hub .photoCheck{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .hub .photoCheck small{display:block;color:#735491;padding:4px 0}
 .hub .photoCheck canvas{width:76px;height:auto;border-radius:9px;flex:none}
+.hub .peopleFilters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,36%);gap:6px}
+.hub .peopleFilters>*{min-width:0}
+.hub .personRow{margin:10px 0;padding:0 0 6px;border-bottom:1px solid #eee9f6}
+.hub .personRow small{display:block;color:#72588c;margin:4px 0}
+.hub .personRow.paused>summary{background:#fff2e9;color:#8c4822}
+.hub .personRow article{padding:6px 0;font-size:14px}
+.hub .personRow form{display:grid}
+.hub .personRow select[hidden]{display:none}
+.hub .personRow textarea{min-height:74px;resize:vertical}
