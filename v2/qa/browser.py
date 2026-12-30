@@ -37,6 +37,12 @@ def mock(route):
         data=patches
     elif "/rpc/is_admin" in url:
         data = admin
+    elif "/photos?" in url and "crop_pct" in url:
+        import hashlib
+        asset=dict(variant="original",storage_bucket="mirine-pilot",object_path="0-original.webp",crop_pct=None,
+                   width=None,height=None,sha256=hashlib.sha256(sample.read_bytes()).hexdigest(),byte_size=sample.stat().st_size)
+        return route.fulfill(json=[dict(member_id="mirine",catalog_code="mirine-000-"+str(i),photo_assets=[asset]) for i in range(2)],
+                             headers={"Content-Range":"0-1/2","Access-Control-Expose-Headers":"Content-Range"})
     elif "/photos?" in url:
         data = [photo]
     elif "/favorites?" in url:
@@ -126,7 +132,7 @@ with sync_playwright() as p:
         expect(L("#cloudProfile h2")).to_have_text(title)
         page.set_viewport_size({"width":375,"height":812})
         L(".role summary").first.click()
-        expect(L(".ops button")).to_have_count(5)
+        expect(L(".ops button")).to_have_count(6)
         expect(L(".ops button").first).to_have_text({"ja":"審査","zh-TW":"審核台","zh-CN":"审核台"}[lang])
         assert L("#cloudProfile").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
         if lang=="zh-CN":
@@ -135,6 +141,18 @@ with sync_playwright() as p:
             expect(hub.locator("input[type=radio]")).to_have_count(1)
         page.keyboard.press("Escape")
     L("#account").first.click()
+    L(".ops button").nth(4).click()
+    expect(hub.locator(".photoCheck")).to_have_count(2)
+    expect(hub.locator(".photoCheck canvas")).to_have_count(0)
+    hub.get_by_text("检查本页原图 · 2").click()
+    expect(hub.locator(".photoCheck canvas")).to_have_count(2)
+    expect(hub.locator(".photoCheck small").first).to_contain_text("272 × 384")
+    assert hub.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+    hub.get_by_text("提交替换图").first.click()
+    expect(hub.locator("input[type=radio]")).to_have_count(1)
+    page.keyboard.press("Escape")
+    L("#account").first.click()
+    print("PASS duplicate review, mobile size, on-demand integrity and targeted replacement")
     L(".ops button").last.click()
     hub.locator(".seriesEdit summary").first.click()
     hub.locator(".seriesEdit input").first.fill("Revised")

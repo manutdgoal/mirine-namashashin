@@ -2,7 +2,7 @@ import type {SupabaseClient} from '@supabase/supabase-js'
 import {ui} from '../lib/ui'
 
 type Gap={name:string,rows:{title:string,key:string}[]}
-type Gallery={manage:()=>void,gaps:()=>Gap[],offer:(key:string)=>void,review:()=>void,past:()=>void,news:()=>void,credits:()=>void}
+type Gallery={quality:()=>void,manage:()=>void,gaps:()=>Gap[],offer:(key:string)=>void,review:()=>void,past:()=>void,news:()=>void,credits:()=>void}
 let gallery:Gallery|undefined
 export function connectGallery(actions:Gallery){
  gallery=actions
@@ -67,6 +67,7 @@ export function dashboard(details:HTMLDetailsElement,client:SupabaseClient){
     go(nav,ui('新品审核'),api.news)
     go(nav,ui('审核历史'),api.past)
     go(nav,ui('贡献榜'),api.credits)
+    go(nav,ui('图片检查'),api.quality)
     go(nav,ui('套装管理'),api.manage)
     const groups=api.gaps().filter(x=>x.rows.length).sort((a,b)=>b.rows.length-a.rows.length)
     add(tools,'h3',ui('待补单图')+' · '+groups.reduce((s,g)=>s+g.rows.length,0))

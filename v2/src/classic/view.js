@@ -2594,7 +2594,7 @@ sync.then(([feed])=>{
  loadingHub=false
  if(el('loadingHub'))modal.close()
  for(const id of ['frontCredits','credits','contribute'])el(id).disabled=false
- nativeHub=hub.ready?hub.mount(modal,submissionChoices,titleOf,profile,show,body=>hub.releases.draw(body,watchData,members,catalog.filter(x=>!x.live||x.approved)),body=>manage(body,hub.client,members,member.slug)):null
+ nativeHub=hub.ready?hub.mount(modal,submissionChoices,titleOf,profile,show,body=>hub.releases.draw(body,watchData,members,catalog.filter(x=>!x.live||x.approved)),body=>manage(body,hub.client,members,member.slug),members):null
  if(nativeHub)connectGallery({...nativeHub,gaps:()=>{
   const groups=new Map(members.map(m=>[m,{name:m.name,rows:[]}]))
   for(const x of catalog.filter(x=>!x.live||x.approved).sort((a,b)=>b.date.localeCompare(a.date))){

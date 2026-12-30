@@ -47,3 +47,6 @@
 .hub .seriesEdit form{padding:12px;display:grid}
 .hub .seriesEdit input{min-width:0;max-width:100%}
 .hub .seriesEdit button.secondary{background:#f8f2f6;color:#833554}
+.hub .photoCheck{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.hub .photoCheck small{display:block;color:#735491;padding:4px 0}
+.hub .photoCheck canvas{width:76px;height:auto;border-radius:9px;flex:none}
