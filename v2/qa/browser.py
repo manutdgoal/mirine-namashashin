@@ -11,6 +11,7 @@ favorites, tickets, reviews, errors, uploads = [], [], [], [], []
 admin = False
 patches=[]
 actions=[]
+undos=[]
 
 def mock(route):
     req = route.request
@@ -32,6 +33,14 @@ def mock(route):
         data = user
     elif "/user_roles?" in url:
         data = [dict(role="admin" if admin else "member")]
+    elif "/rpc/mirine_activity" in url:
+        data=[dict(kind="series",stamp="2026-12-29T09:00:00Z",actor=user["id"],operator_name="Admin <img>",
+                   operation="edit",subject="00000000-0000-4000-8000-000000000005",rev=4,caption="ダリア",can_undo=not undos,
+                   info=dict(old_title="Before",new_title="After",old_date="2026-12-10",new_date="2026-12-11",
+                             old_state="published",new_state="published"))]
+    elif "/rpc/mirine_undo_series" in url:
+        undos.append(req.post_data_json)
+        data=5
     elif "/rpc/mirine_contributors" in url:
         data=[dict(id="12345678-0000-4000-8000-000000000002",display_name="Fan <b>test</b>",kind="member",
             created_at="2026-12-12T00:00:00Z",rev=len(actions),deadline="2027-01-01T00:00:00Z" if len(actions)==1 else None,
@@ -151,7 +160,7 @@ with sync_playwright() as p:
         expect(L("#cloudProfile h2")).to_have_text(title)
         page.set_viewport_size({"width":375,"height":812})
         L(".role summary").first.click()
-        expect(L(".ops button")).to_have_count(7)
+        expect(L(".ops button")).to_have_count(8)
         expect(L(".ops button").first).to_have_text({"ja":"審査","zh-TW":"審核台","zh-CN":"审核台"}[lang])
         assert L("#cloudProfile").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
         if lang=="zh-CN":
@@ -189,6 +198,24 @@ with sync_playwright() as p:
     page.keyboard.press("Escape")
     L("#account").first.click()
     print("PASS mobile contributor pause and restoration")
+    L(".ops button").nth(6).click()
+    audit=hub.locator(".auditRow")
+    audit.locator("summary").click()
+    expect(audit).to_contain_text("Before")
+    expect(audit).to_contain_text("After")
+    assert not audit.locator("img").count()
+    assert hub.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+    audit.locator("textarea").fill("Restore fixture")
+    page.once("dialog",lambda d:d.dismiss())
+    audit.locator("button").click()
+    assert not undos
+    page.once("dialog",lambda d:d.accept())
+    audit.locator("button").click()
+    expect(hub.locator("main>p")).to_contain_text("已保存")
+    assert len(undos)==1 and undos[0]["expected"]==4 and "old_title" not in undos[0]
+    page.keyboard.press("Escape")
+    L("#account").first.click()
+    print("PASS audit preview, cancel and confirmation on mobile")
     L(".ops button").last.click()
     hub.locator(".seriesEdit summary").first.click()
     hub.locator(".seriesEdit input").first.fill("Revised")

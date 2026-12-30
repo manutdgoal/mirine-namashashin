@@ -1,3 +1,4 @@
+import {activity} from "./activity"
 import {contributors,localDate} from "./contributors"
 import {quality} from "./quality"
 import {ui} from "../lib/ui"
@@ -202,6 +203,6 @@ export class Community{
   if(this.uid)void this.db.rpc('is_admin').then(({data})=>{
    if(data===true){this.admin=true;const b=document.getElementById('review')!;b.hidden=false;b.onclick=()=>history(true)}
   })
-  return {offer,credits,people:()=>peoplePanel(),quality:()=>quality(panel(ui("图片检查")),this.db,people,title,offer),manage:()=>manage(panel(ui("套装管理"))),review:()=>history(true),past:()=>history(true,true),news:()=>newItems(panel(ui("新品审核")))}
+  return {offer,credits,audit:()=>activity(panel(ui('操作日志')),this.db,title),people:()=>peoplePanel(),quality:()=>quality(panel(ui("图片检查")),this.db,people,title,offer),manage:()=>manage(panel(ui("套装管理"))),review:()=>history(true),past:()=>history(true,true),news:()=>newItems(panel(ui("新品审核")))}
  }
 }

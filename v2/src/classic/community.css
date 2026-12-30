@@ -59,3 +59,8 @@
 .hub .personRow form{display:grid}
 .hub .personRow select[hidden]{display:none}
 .hub .personRow textarea{min-height:74px;resize:vertical}
+.hub .auditRow{margin:10px 0}
+.hub .auditRow small{display:block;font-size:13px;font-weight:400;margin:4px 0}
+.hub .auditRow p{padding:3px 10px;white-space:pre-line}
+.hub .auditRow form{display:grid;padding:0 10px}
+.hub .auditRow textarea{min-height:72px}
