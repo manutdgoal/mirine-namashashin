@@ -18,6 +18,25 @@ def get(url):
         except OSError:
             if attempt:raise
         time.sleep(1)
+def feed_health(data,now_ms):
+    channels={'news','shop','mercari','suruga','auction','fleamarket'}
+    states={s['channel']:s for s in data['status']}
+    if not isinstance(data['releases'],list) or not channels.issubset(states):
+        return False
+    healthy=True
+    for channel in sorted(channels):
+        state=states[channel]
+        limit=12 if channel in ('news','shop') else 36
+        age=now_ms-state.get('success',0)
+        failures=state.get('failures',0)
+        if failures or not (0<=age<=limit*3600000):
+            persistent=failures>=2 or not (0<=age<=limit*3600000)
+            level='error' if persistent else 'warning'
+            print(f'::{level} title=V2 {channel}::failures={int(failures)}, last complete scan {round(age/3600000,1)}h ago')
+            if persistent:
+                healthy=False
+    return healthy
+
 def check(name):
     try:
         if name=='pages':
@@ -28,7 +47,7 @@ def check(name):
             ok=len(data['members'])>=11 and len(data['series'])>=1674
         elif name=='feed':
             data=json.loads(get(site+'feed/latest.json'))
-            ok=isinstance(data['releases'],list) and bool(data['status'])
+            ok=feed_health(data,time.time()*1000)
         elif name=='auth':
             data=json.loads(get(api+'auth/v1/settings'))
             ok=data.get('disable_signup') is False and data.get('mailer_autoconfirm') is False and data['external']['email'] is True
