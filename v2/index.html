@@ -7,8 +7,66 @@
     <meta name="description" content="Mirine Archive — Nogizaka46 photo archive" />
     <title>六期生图鉴 · 乃木坂46 生写真</title>
     <script type="module" crossorigin src="/mirine-namashashin/v2/assets/index-BV8og-3A.js"></script>
+    <style>
+      /* Keep the notice outside the app so it survives changes of view. */
+      #archive-notice {
+        box-sizing: border-box;
+        margin: 0 auto;
+        width: min(92%, 880px);
+        padding: 26px 0 calc(36px + env(safe-area-inset-bottom, 0px));
+        border-top: 1px solid #6c528d33;
+        font: inherit;
+        font-size: 14px;
+        line-height: 1.8;
+        text-align: left;
+        color: #544c64;
+        overflow-wrap: anywhere;
+      }
+      #archive-notice h2 { margin: 0 0 10px; font-size: 16px; color: #493464; letter-spacing: .025em; }
+      #archive-notice p { margin: 6px 0; font: inherit; color: inherit; }
+      #archive-notice a, #archive-notice summary { color: #603990; font-weight: 600; }
+      #archive-notice a { text-decoration: underline; text-underline-offset: 3px; }
+      #archive-notice details { margin-top: 14px; border-top: 1px solid #6c528d22; }
+      #archive-notice summary { cursor: pointer; padding: 10px 0; }
+      #archive-notice small { display: block; font-size: 13px; color: #635872; }
+      #archive-notice > div { display: none; }
+      html[lang="zh-CN"] #archive-notice > [lang="zh-CN"],
+      html[lang="zh-TW"] #archive-notice > [lang="zh-TW"],
+      html[lang="ja"] #archive-notice > [lang="ja"] { display: block; }
+      html.opening-book #archive-notice, body:has(#app > p:only-child) #archive-notice { display: none; }
+    </style>
   </head>
   <body>
     <div id="app"><p style="padding:3rem;color:#735690">正在打开六期生图鉴…</p></div>
+    <footer id="archive-notice">
+      <div lang="zh-CN">
+        <h2>关于本站与版权声明</h2>
+        <p>本站是由乃木坂46粉丝个人运营的非官方、非营利生写真收藏管理网站，与乃木坂46合同会社、所属成员及相关公司没有隶属或合作关系。</p>
+        <p>本站帮助粉丝查找生写真资料、整理收藏和记录持有情况。站内图片、名称、商标等相关权利归各自权利人所有。</p>
+        <p>如您是权利人，对展示内容有异议或希望移除相关内容，请通过 <a href="https://github.com/manutdgoal/mirine-namashashin/issues/new" target="_blank" rel="noopener noreferrer">GitHub Issues 联系站长</a>，注明相关页面及具体内容。我们会尽快核实并处理。</p>
+        <small>留言需登录 GitHub，内容将公开显示。请勿填写个人信息或上传身份证明。</small>
+      </div>
+      <div lang="zh-TW">
+        <h2>關於本站與版權聲明</h2>
+        <p>本站是由乃木坂46粉絲個人經營的非官方、非營利生寫真收藏管理網站，與乃木坂46合同會社、所屬成員及相關公司並無隸屬或合作關係。</p>
+        <p>本站協助粉絲查詢生寫真資訊、整理收藏及記錄持有狀況。站內圖片、名稱、商標等相關權利均歸各權利人所有。</p>
+        <p>若您是權利人，對刊載內容有疑慮或希望移除相關內容，請透過 <a href="https://github.com/manutdgoal/mirine-namashashin/issues/new" target="_blank" rel="noopener noreferrer">GitHub Issues 聯絡站長</a>，註明相關頁面及具體內容。我們會儘速查證並處理。</p>
+        <small>留言須登入 GitHub，內容將公開顯示。請勿填寫個人資料或上傳身分證明文件。</small>
+      </div>
+      <div lang="ja">
+        <h2>当サイトについて・権利に関するご案内</h2>
+        <p>当サイトは、乃木坂46を応援するファンが個人で運営する、非公式・非営利の生写真コレクション管理サイトです。乃木坂46合同会社、所属メンバー、その他の関係各社とは一切関係ございません。</p>
+        <p>当サイトは、生写真の収集・整理、所持状況の管理および関連情報の検索を支援することを目的としています。掲載されている画像、名称、商標等に関する権利は、それぞれの正当な権利者に帰属します。</p>
+        <p>権利者の方で、掲載内容に関するご指摘や削除のご要望がございましたら、該当ページと対象の内容を明記のうえ、<a href="https://github.com/manutdgoal/mirine-namashashin/issues/new" target="_blank" rel="noopener noreferrer">GitHub Issues から管理者まで</a>ご連絡ください。内容を確認のうえ、速やかに対応いたします。</p>
+        <small>投稿には GitHub へのログインが必要です。投稿内容は一般に公開されますので、個人情報の記載や本人確認書類の添付はお控えください。</small>
+      </div>
+      <details lang="en">
+        <summary>English · About this site and copyright</summary>
+        <p>This unofficial, nonprofit site is independently run by a Nogizaka46 fan. It has no affiliation with Nogizaka46 LLC, the group’s members or any related companies.</p>
+        <p>The site helps fans find information about collectible photos, organize their collections and track which photos they own. All rights to images, names and trademarks belong to their respective owners.</p>
+        <p>Rights holders can <a href="https://github.com/manutdgoal/mirine-namashashin/issues/new" target="_blank" rel="noopener noreferrer">contact the site administrator on GitHub Issues</a> to raise a concern or request removal. Please identify the page and the specific content. We will review your request and respond promptly.</p>
+        <small>You must sign in to GitHub to post. Issues are public. Please omit personal information and identity documents.</small>
+      </details>
+    </footer>
   </body>
 </html>
