@@ -28,6 +28,10 @@ test('HTTP failure, connection, empty parse, short page and challenge are distin
 test('backup targets only failed or stale sources and preserves direct diagnostics',()=>{
  const healthy={via:'v2',success:now-hour,checked:now-hour,failures:0}
  for(const channel of ['news','shop','mercari','suruga','auction','fleamarket'])assert(!due(channel,healthy,now,true))
+ assert(!due("news",healthy,now+4*hour,true))
+ assert(due("news",healthy,now+4.5*hour,true))
+ assert(!due("mercari",healthy,now+21*hour,true))
+ assert(due("mercari",healthy,now+22*hour,true))
  assert(due('news',healthy,now+11*hour,true))
  assert(due('auction',healthy,now+29*hour,true))
  const log=diagnostics()
@@ -44,4 +48,12 @@ test('backup targets only failed or stale sources and preserves direct diagnosti
  assert.equal(fixed.failures,0)
  assert(!due('mercari',fixed,now+9*hour,false))
  assert(due('mercari',fixed,now+30*hour,false))
+})
+test('a late primary run respects a recent recovery and retries failures',()=>{
+ const fresh={via:'backup',success:now,checked:now,failures:0}
+ for(const channel of ['news','shop']){
+  assert(!due(channel,fresh,now+hour,false))
+  assert(due(channel,fresh,now+5.5*hour,false))
+  assert(due(channel,{...fresh,failures:1},now+hour,false))
+ }
 })

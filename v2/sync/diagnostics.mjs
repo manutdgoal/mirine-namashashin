@@ -8,12 +8,14 @@ export const channels = ['news','shop','mercari','auction','fleamarket','suruga'
 const official = k => k === 'news' || k === 'shop'
 export function due(channel, prev, now, backup) {
   if (!backup) {
-    if (official(channel) || !prev) return true
+    if (!prev) return true
+    // A delayed scheduled run can arrive just after a successful fallback.
+    if (official(channel)) return !!prev.failures || !prev.success || now - prev.success >= 5.5 * hour
     const last = prev.failures ? (prev.primary?.checked ?? prev.checked) : prev.checked
     return !last || now - last >= (prev.failures ? 6 : 23) * hour
   }
   if (prev?.via === 'backup' && now - prev.checked < 5 * hour) return false
-  return !!prev?.failures || !prev?.success || now - prev.success >= (official(channel) ? 12 : 30) * hour
+  return !!prev?.failures || !prev?.success || now - prev.success >= (official(channel) ? 5.5 : 23) * hour
 }
 
 function count(map,key) { map[key]=(map[key]||0)+1 }

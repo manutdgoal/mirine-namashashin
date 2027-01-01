@@ -28,6 +28,62 @@ function candidate(channel,code,name,date,n,reason,targets,automatic=false,title
  const source=watchOrigin[channel]+code
  return {key:channel+'-'+code+'-'+canon(name),channel,source,name,date,n:slotsAllowed.includes(n)?n:0,reason:watchClean(reason,145),targets,automatic:!!automatic,title:watchClean(title,130)}
 }
+// Lottery details can be announced weeks before the single is released.
+// Split prints from signed prizes. A postcard is never a photo slot.
+function lotteryPhotos(a,plain,list){
+ const s=plain.replace(/\s+/g,'')
+ if(!s.includes('秘蔵生写真')||!a.title?.includes('抽選'))return []
+ const series=a.title.match(/(\d+(?:st|nd|rd|th))シングル[「『]([^」』]+)[」』]/)
+ if(!series||parseInt(series[1])<43)return []
+ const name=series[1]+'「'+series[2]+'」'
+ const known=String(a.code)==='102387'&&name==='43rd「君ロス」'
+ const date=known?'2026-12-02':dSlash(a.date)
+ const rows=[]
+ for(const [tokens,signed] of [[1,false],[2,true]]){
+  const title=series[1]+'シングル『'+series[2]+'』'+(signed?'サイン入り':'')+'秘蔵生写真'
+  const index=s.indexOf('■'+tokens+'枚応募'+title)
+  if(index<0)continue
+  const block=s.slice(index+1).split('■')[0]
+  const clear=known&&block.includes('各メンバーにつき10名様')&&(!signed||block.includes('直筆のサイン'))
+  rows.push(candidate('news',String(a.code),name+(signed?'直筆サイン入り':'')+'秘蔵生写真',date,1,
+    tokens+' 枚応募 · '+(clear?'各成员 10 名':'核对参与成员及发行日'),list.map(p=>p.slug),clear,a.title))
+ }
+ return rows.filter(Boolean)
+}
+
+// 乃木コレ has its own storefront, outside the dated monthly categories.
+async function collectionScan(get,list){
+ const raw=await get(shopRoot+'/category/430')
+ const rows=[],seen=new Set()
+ let products=0,errors=0
+ for(const m of raw.matchAll(/href="\/product\/(\d+)"[^>]*>([\s\S]{1,2600}?)<\/a>/g)){
+  const title=m[2].match(/<p[^>]*class="[^"]*itemName[^"]*"[^>]*>([^<]+)<\/p>/)?.[1]
+  if(!title?.includes('乃木コレランダム生写真')||seen.has(m[1]))continue
+  seen.add(m[1])
+  products++
+  const code=m[1]
+  if(+code<16487)continue
+  const name=watchClean(title.split('/').slice(1).join('/'))
+  let details
+  try{details=await get(shopRoot+'/product/'+code)}catch{errors++;continue}
+  const day=details.match(/販売受付期間[\s\S]{0,160}?(20\d\d\/\d\d\/\d\d)/)?.[1]
+  if(!name||!day||!permittedDate(dSlash(day))){errors++;continue}
+  const text=watchClean(details,150000).replace(/\s+/g,'')
+  const targets=list.filter(p=>!text.includes(p.name+'の販売はございません')).map(p=>p.slug)
+  const confirmed=code==='16487'&&name==='43rd制服'&&day==='2026/12/27'&&
+   text.includes('乃木コレランダム生写真5枚セット/43rd制服')&&text.includes('32名×計5種全160種')&&
+   text.includes('ノーマル3種+レア1種+スーパーレア1種')&&text.includes('【計4枚セット】')&&targets.length===11
+  if(confirmed){
+   for(const variant of ['N＋R','SR'])
+    rows.push(candidate('shop',code,name+' · 乃木コレ '+variant,dSlash(day),4,
+      variant==='SR'?'金色箔押签名印刷 · 四张一组':'普通三款与银色箔押 R 一款',targets,true,title))
+  }else{
+   rows.push(candidate('shop',code,name+' · 乃木コレ',dSlash(day),0,'核对成员、稀有款与套装张数',targets,false,title))
+  }
+ }
+ if(!products)throw Error('未读取到乃木コレ商品')
+ return {rows:rows.filter(Boolean),checked:[...seen].filter(code=>+code>=16487).length,errors}
+}
 function readNews(body,list){
  const arr=JSON.parse(body).data
  if(!Array.isArray(arr)||!arr.some(x=>x.code&&x.title&&x.text))throw Error('公告格式有变')
@@ -35,7 +91,10 @@ function readNews(body,list){
  for(const a of arr){
   const plain=String(a.text||'').replace(/&times;|&#215;/gi,'×').replaceAll('&nbsp;',' ').replace(/<[^>]*>/g,' ')
   const date=dSlash(a.date||'')
-  if(!plain.includes('生写真')||!permittedDate(date)||date<'2026-12-01')continue
+  if(!plain.includes('生写真')||!permittedDate(date))continue
+  const lottery=lotteryPhotos(a,plain,list)
+  if(lottery.length){found.push(...lottery);continue}
+  if(date<'2026-12-01')continue
   const items=new Map()
   if(/グッズ|生写真/.test(a.title)){
    for(const m of plain.matchAll(/[・●◆]\s*([^・■●◆※\n]{1,70}?)\s*(\d{1,2})\s*名\s*[xX×✕]\s*(\d+)\s*カット/g)){
@@ -99,6 +158,12 @@ async function shopScan(get,list){
   }
  }
  if(!count)throw Error('未读取到商品')
+ try{
+  const special=await collectionScan(get,list)
+  rows.push(...special.rows)
+  count+=special.checked
+  errors+=special.errors
+ }catch{errors++}
  return {rows:rows.filter(Boolean),checked:count,errors}
 }
 const marketBase={mercari:'https://jp.mercari.com/',suruga:'https://www.suruga-ya.jp/',auction:'https://auctions.yahoo.co.jp/',fleamarket:'https://paypayfleamarket.yahoo.co.jp/'}
